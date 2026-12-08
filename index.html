@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Promo Member</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -257,11 +260,11 @@ function subscribeSent(){
 }
 
 async function start(){
-  if (!window.claude || !window.claude.use) { $("status").textContent = "Data bersama hanya tersedia saat dibuka lewat link claude.ai."; return; }
-  db = await claude.use("db");
-  const user = await claude.use("user");
-  if (!db) { $("status").textContent = "Data bersama tidak tersedia di tampilan ini. Buka lewat link claude.ai dan pastikan sudah masuk."; return; }
-  const cw = user ? await user.can("data.write") : null;
+  const cfg = window.FIREBASE_CONFIG;
+  if (!window.firebase || !cfg || !cfg.projectId || cfg.projectId.startsWith("ISI_")) { $("status").textContent = "Database belum disambungkan. Isi firebase-config.js dengan konfigurasi Firebase toko."; return; }
+  try { firebase.initializeApp(cfg); db = firebase.firestore(); }
+  catch { $("status").textContent = "Gagal menyambung ke database. Periksa firebase-config.js."; return; }
+  const cw = true;
   if (cw === false) { canWrite = false; $("addForm").hidden = true; $("save").hidden = true; document.querySelector("label.btn").hidden = true; renderMembers(); }
 
   let loaded = false;

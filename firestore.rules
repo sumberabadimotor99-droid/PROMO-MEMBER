@@ -1,0 +1,11 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Hanya tiga tempat data yang dipakai halaman Promo Member.
+    match /member/{nomor} { allow read, write: if true; }
+    match /kirim/{id}     { allow read, write: if true; }
+    match /toko/{doc}     { allow read, write: if true; }
+    // Selain itu ditolak.
+    match /{other=**}     { allow read, write: if false; }
+  }
+}
