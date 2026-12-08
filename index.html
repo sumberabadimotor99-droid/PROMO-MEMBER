@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Promo Member</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday shop tool, plain and quick for cashier and owner
+   IDEA a shop's promo calendar card: one big twin date, one checklist of members
+   PICTURE the big "12.12" date with countdown and a send-progress bar under it
+   COLOUR white ground, ink, motor-shop red as the one strong field, WhatsApp green only on send buttons
+   TYPE Plus Jakarta Sans for everything
+   LAYOUT laptop: date card on top, tabs, list in one column of max 760px; phone: same stack */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121214);--ink:light-dark(#17171a,#f2f2f4);--muted:light-dark(#6b6b74,#a3a3ad);--line:light-dark(#e6e6ea,#2c2c32);--soft:light-dark(#f5f5f7,#1c1c20);--red:#d62828;--wa:#1fa855;--okbg:light-dark(#e9f7ef,#16301f);--ok:light-dark(#15803d,#6ee79a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px 48px}
+.hero{background:var(--red);color:#fff}
+.hero .wrap{padding-top:22px;padding-bottom:22px}
+.shop{font-weight:600;opacity:.9;margin:0}
+.date{display:flex;align-items:flex-end;gap:18px;flex-wrap:wrap;margin-top:8px}
+.big{font-size:clamp(64px,16vw,112px);font-weight:800;line-height:.9;letter-spacing:-.03em}
+.when{padding-bottom:6px}
+.when b{display:block;font-size:22px;line-height:1.2}
+.when span{opacity:.9;font-size:15px}
+.note{margin-top:14px;background:rgba(255,255,255,.16);border-radius:10px;padding:10px 12px;font-weight:600}
+.bar{height:8px;background:rgba(255,255,255,.3);border-radius:99px;overflow:hidden;margin-top:14px}
+.bar i{display:block;height:100%;width:0;background:#fff;transition:width .4s}
+.barText{font-size:14px;margin-top:6px;opacity:.95}
+nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 -16px 16px;padding:0 16px;position:sticky;top:0;background:var(--bg);z-index:2}
+nav a{padding:14px 12px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav a.on{color:var(--ink);border-color:var(--red)}
+h2{font-size:18px;margin:22px 0 8px}
+.muted{color:var(--muted);font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{width:100%;min-height:150px;resize:vertical}
+button,.btn{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,nav a:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 50%,transparent);outline-offset:2px}
+.primary{background:var(--red);border-color:var(--red);color:#fff}
+.wa{background:var(--wa);border-color:var(--wa);color:#fff}
+.wa.done{background:var(--okbg);border-color:transparent;color:var(--ok)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:72px}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.msg{white-space:pre-wrap;background:var(--soft);border-radius:12px;padding:14px;margin:8px 0 10px}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.list .who{flex:1}
+ul.list .who b{display:block;font-weight:600}
+ul.list .who span{color:var(--muted);font-size:14px;white-space:nowrap}
+.del{border:0;background:none;color:var(--muted);min-width:44px;padding:0 8px}
+.del.ask{color:var(--red)}
+.grid{display:grid;gap:12px}
+label{display:grid;gap:6px;font-weight:600;font-size:14px}
+.status{font-size:13px;color:var(--muted);margin-top:24px}
+.empty{background:var(--soft);border-radius:12px;padding:16px;color:var(--muted)}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="shop" id="shop">Promo tanggal kembar</p>
+    <div class="date">
+      <div class="big" id="big">–</div>
+      <div class="when"><b id="count">Memuat…</b><span id="full"></span></div>
+    </div>
+    <div class="note" id="note" hidden></div>
+    <div class="bar"><i id="bar"></i></div>
+    <div class="barText" id="barText"></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav>
+    <a href="#kirim" data-tab="kirim">Kirim</a>
+    <a href="#member" data-tab="member">Member</a>
+    <a href="#pengaturan" data-tab="pengaturan">Pengaturan</a>
+  </nav>
+
+  <section id="tab-kirim">
+    <div class="row">
+      <select id="promoSel" aria-label="Pilih promo"></select>
+      <div class="seg" id="seg"></div>
+    </div>
+
+    <h2>Kirim sekaligus (Siaran WhatsApp Business)</h2>
+    <div class="msg" id="umum"></div>
+    <div class="row"><button class="primary" id="copy">Salin pesan</button><span class="muted" id="copied"></span></div>
+
+    <h2>Atau satu per satu</h2>
+    <p class="muted" style="margin-top:0">Tanda "Terkirim" langsung terlihat oleh semua yang membuka halaman ini.</p>
+    <ul class="list" id="sendList"></ul>
+  </section>
+
+  <section id="tab-member" hidden>
+    <h2>Tambah member</h2>
+    <form class="row" id="addForm">
+      <input id="nNama" placeholder="Nama" style="flex:1 1 160px" autocomplete="off">
+      <input id="nNomor" placeholder="No. WA, contoh 0812…" inputmode="tel" style="flex:1 1 160px" autocomplete="off">
+      <button class="primary" type="submit">Tambah</button>
+    </form>
+    <p class="muted" id="addMsg"></p>
+    <div class="row"><label class="btn" style="font-size:16px">Impor CSV dari iSeller<input type="file" id="csv" accept=".csv,.txt" hidden></label></div>
+    <p class="muted">Ekspor daftar pelanggan dari iSeller. Hanya grup "Member" yang diambil; nomor yang sudah ada tidak dobel.</p>
+    <h2 id="memberTitle">Daftar member</h2>
+    <ul class="list" id="memberList"></ul>
+  </section>
+
+  <section id="tab-pengaturan" hidden>
+    <div class="grid">
+      <label>Nama toko<input id="sToko"></label>
+      <label>Diskon<input id="sDiskon"></label>
+      <label>Kirim pengingat (hari sebelum promo, pisah koma; 0 = hari H)<input id="sTahap"></label>
+      <label>Isi pesan<textarea id="sTemplate"></textarea></label>
+      <p class="muted" style="margin:0">Kode: {nama} {tanggal} {promo} {diskon} {toko} {kapan}</p>
+      <div class="row"><button class="primary" id="save">Simpan pengaturan</button><span class="muted" id="saveMsg"></span></div>
+    </div>
+  </section>
+
+  <p class="status" id="status">Menghubungkan data bersama…</p>
+</div>
+
+<script>
+{
+const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const DEF = {
+  namaToko: "Sumber Abadi Motor",
+  diskon: "diskon 5% dengan minimal pembelian Rp200.000",
+  tahap: [3, 1, 0],
+  template: "Halo Kak {nama} 👋\n\n{kapan} ada PROMO {promo} di {toko}! 🎉\nKhusus member: {diskon}.\n\n📅 Berlaku tanggal {tanggal}.\nJangan sampai kelewatan ya, Kak! 🏍️"
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let db = null, canWrite = true;
+let S = {...DEF}, members = [], sent = {};
+let selPromo = null, selStage = null, unsubSent = null;
+
+const today = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const dayDiff = (a, b) => Math.round((b - a) / 86400000);
+const pid = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const pname = d => `${d.getMonth()+1}.${d.getMonth()+1}`;
+const full = d => `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
+const stageLabel = n => n === 0 ? "Hari H" : `H-${n}`;
+const kapan = n => n === 0 ? "HARI INI" : n === 1 ? "BESOK" : `${n} hari lagi`;
+const hp = n => n.startsWith("62") ? "0" + n.slice(2) : n;
+
+function promos(){
+  const t = today(), out = [];
+  for (let i = 0; i < 13 && out.length < 12; i++) {
+    const m = (t.getMonth() + i) % 12, y = t.getFullYear() + Math.floor((t.getMonth() + i) / 12);
+    const d = new Date(y, m, m + 1);
+    if (d >= t) out.push(d);
+  }
+  return out;
+}
+const curPromo = () => promos().find(d => pid(d) === selPromo) || promos()[0];
+const stages = () => [...S.tahap].sort((a, b) => b - a);
+
+function normPhone(p){
+  let s = String(p || "").replace(/\D/g, "");
+  if (s.startsWith("0")) s = "62" + s.slice(1); else if (s.startsWith("8")) s = "62" + s;
+  return s.length >= 10 && s.length <= 15 ? s : "";
+}
+const titleCase = s => String(s || "").trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+
+function message(nama, d, stage){
+  let t = S.template;
+  if (!nama) t = t.replace(" {nama}", "");
+  return t.replaceAll("{nama}", nama).replaceAll("{tanggal}", full(d)).replaceAll("{promo}", pname(d))
+    .replaceAll("{diskon}", S.diskon).replaceAll("{toko}", S.namaToko).replaceAll("{kapan}", kapan(stage));
+}
+const sentKey = () => `${selPromo}_${selStage}`;
+
+/* ---------- render ---------- */
+function renderHero(){
+  const t = today(), next = promos()[0], n = dayDiff(t, next);
+  $("shop").textContent = `${S.namaToko} · promo member`;
+  $("big").textContent = pname(next);
+  $("count").textContent = n === 0 ? "Hari ini promo!" : `${n} hari lagi`;
+  $("full").textContent = full(next);
+  const due = S.tahap.includes(n);
+  const later = stages().find(s => s < n);
+  const note = $("note");
+  if (due) { note.hidden = false; note.textContent = `Hari ini jadwal kirim pengingat ${stageLabel(n)}.`; }
+  else if (later !== undefined) {
+    const w = new Date(next); w.setDate(w.getDate() - later);
+    note.hidden = false; note.textContent = `Kirim berikutnya: ${stageLabel(later)} · ${w.getDate()} ${BULAN[w.getMonth()]}`;
+  } else note.hidden = true;
+}
+
+function renderControls(){
+  const list = promos(), t = today();
+  if (!selPromo) selPromo = pid(list[0]);
+  const d = curPromo(), n = dayDiff(t, d), st = stages();
+  if (selStage === null || !st.includes(selStage)) selStage = st.includes(n) ? n : (st.find(s => s <= n) ?? st[st.length - 1]);
+  $("promoSel").innerHTML = list.map(x => `<option value="${pid(x)}" ${pid(x) === selPromo ? "selected" : ""}>Promo ${pname(x)} · ${x.getDate()} ${BULAN[x.getMonth()].slice(0,3)}</option>`).join("");
+  $("seg").innerHTML = st.map(s => `<button type="button" data-s="${s}" class="${s === selStage ? "on" : ""}">${stageLabel(s)}</button>`).join("");
+}
+
+function renderSend(){
+  const d = curPromo();
+  $("umum").textContent = message("", d, selStage);
+  const done = members.filter(m => sent[m.nomor]).length;
+  $("bar").style.width = members.length ? (done / members.length * 100) + "%" : "0";
+  $("barText").textContent = `Promo ${pname(d)} · ${stageLabel(selStage)}: ${done} dari ${members.length} member sudah dikirimi`;
+  if (!members.length) { $("sendList").innerHTML = `<li class="empty">Belum ada member. Tambahkan di tab Member.</li>`; return; }
+  $("sendList").innerHTML = members.map(m => {
+    const url = `https://wa.me/${m.nomor}?text=${encodeURIComponent(message(m.nama, d, selStage))}`;
+    const ok = !!sent[m.nomor];
+    return `<li><div class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}</span></div>
+      <a class="btn wa ${ok ? "done" : ""}" href="${esc(url)}" target="_blank" rel="noopener" data-n="${esc(m.nomor)}">${ok ? "✓ Terkirim" : "Kirim WA"}</a></li>`;
+  }).join("");
+}
+
+function renderMembers(){
+  $("memberTitle").textContent = `Daftar member (${members.length})`;
+  $("memberList").innerHTML = members.length ? members.map(m =>
+    `<li><div class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}</span></div>
+     ${canWrite ? `<button class="del" data-del="${esc(m.nomor)}" aria-label="Hapus ${esc(m.nama)}">Hapus</button>` : ""}</li>`).join("")
+    : `<li class="empty">Belum ada member.</li>`;
+}
+
+function renderSettings(){
+  $("sToko").value = S.namaToko; $("sDiskon").value = S.diskon;
+  $("sTahap").value = S.tahap.join(", "); $("sTemplate").value = S.template;
+}
+
+function renderAll(){ renderHero(); renderControls(); renderSend(); renderMembers(); }
+
+/* ---------- tabs ---------- */
+function showTab(){
+  const tab = ["kirim","member","pengaturan"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "kirim";
+  for (const s of ["kirim","member","pengaturan"]) $("tab-" + s).hidden = s !== tab;
+  document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
+}
+addEventListener("hashchange", showTab);
+
+/* ---------- data ---------- */
+function subscribeSent(){
+  if (unsubSent) unsubSent();
+  sent = {};
+  if (!db) return;
+  const key = sentKey();
+  unsubSent = db.collection("kirim").where("key", "==", key).onSnapshot(snap => {
+    if (key !== sentKey()) return;
+    sent = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.nomor) sent[v.nomor] = v.waktu; });
+    renderSend();
+  }, () => {});
+}
+
+async function start(){
+  if (!window.claude || !window.claude.use) { $("status").textContent = "Data bersama hanya tersedia saat dibuka lewat link claude.ai."; return; }
+  db = await claude.use("db");
+  const user = await claude.use("user");
+  if (!db) { $("status").textContent = "Data bersama tidak tersedia di tampilan ini. Buka lewat link claude.ai dan pastikan sudah masuk."; return; }
+  const cw = user ? await user.can("data.write") : null;
+  if (cw === false) { canWrite = false; $("addForm").hidden = true; $("save").hidden = true; document.querySelector("label.btn").hidden = true; renderMembers(); }
+
+  let loaded = false;
+  const timer = setTimeout(() => { if (!loaded) $("status").textContent = "Data belum bisa dimuat. Periksa koneksi internet."; }, 10000);
+
+  db.doc("toko/pengaturan").onSnapshot(s => {
+    const v = s.exists ? s.data() : {};
+    S = { ...DEF, ...v, tahap: Array.isArray(v.tahap) && v.tahap.length ? v.tahap : DEF.tahap };
+    if (!document.activeElement || !document.activeElement.closest("#tab-pengaturan")) renderSettings();
+    renderAll();
+  }, () => {});
+
+  db.collection("member").orderBy("nama").onSnapshot(s => {
+    members = s.docs.map(d => d.data()).filter(v => v && v.nomor && v.nama);
+    loaded = true; clearTimeout(timer);
+    $("status").textContent = canWrite ? "Tersambung · perubahan langsung terlihat oleh semua yang membuka halaman ini." : "Tersambung · mode lihat saja.";
+    renderSend(); renderMembers();
+  }, () => { clearTimeout(timer); $("status").textContent = "Data bersama terputus. Muat ulang halaman nanti."; });
+
+  subscribeSent();
+}
+
+/* ---------- events ---------- */
+$("promoSel").onchange = e => { selPromo = e.target.value; selStage = null; renderControls(); subscribeSent(); renderSend(); };
+$("seg").onclick = e => { const b = e.target.closest("button[data-s]"); if (!b) return; selStage = +b.dataset.s; renderControls(); subscribeSent(); renderSend(); };
+
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("umum").textContent); $("copied").textContent = "✓ Tersalin"; }
+  catch { $("copied").textContent = "Tidak bisa menyalin otomatis — blok teksnya lalu salin manual."; }
+  setTimeout(() => $("copied").textContent = "", 3000);
+};
+
+$("sendList").addEventListener("click", e => {
+  const a = e.target.closest("a[data-n]"); if (!a || !db || !canWrite) return;
+  const n = a.dataset.n, key = sentKey();
+  if (sent[n]) return;
+  db.collection("kirim").doc(`${key}_${n}`).set({ key, nomor: n, waktu: Date.now() }).catch(() => {});
+});
+
+async function addMember(nama, nomor){
+  const n = normPhone(nomor); nama = titleCase(nama);
+  if (!nama || !n) return "invalid";
+  if (members.some(m => m.nomor === n)) return "dup";
+  await db.collection("member").doc(n).set({ nama, nomor: n, ditambah: Date.now() });
+  members.push({ nama, nomor: n });
+  return "ok";
+}
+
+$("addForm").onsubmit = async e => {
+  e.preventDefault();
+  if (!db) return;
+  try {
+    const r = await addMember($("nNama").value, $("nNomor").value);
+    $("addMsg").textContent = r === "ok" ? "✓ Member ditambahkan." : r === "dup" ? "Nomor ini sudah terdaftar." : "Isi nama dan nomor WA yang benar.";
+    if (r === "ok") { $("nNama").value = ""; $("nNomor").value = ""; $("nNama").focus(); }
+  } catch { $("addMsg").textContent = "Gagal menyimpan. Coba lagi."; }
+};
+
+$("memberList").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-del]"); if (!b || !db) return;
+  if (!b.classList.contains("ask")) { b.classList.add("ask"); b.textContent = "Yakin hapus?"; setTimeout(() => { b.classList.remove("ask"); b.textContent = "Hapus"; }, 4000); return; }
+  b.disabled = true;
+  try { await db.collection("member").doc(b.dataset.del).delete(); } catch { b.disabled = false; }
+});
+
+function parseCSV(text){
+  const first = text.split(/\r?\n/)[0] || "";
+  const sep = (first.match(/;/g) || []).length > (first.match(/,/g) || []).length ? ";" : ",";
+  const rows = []; let row = [], cur = "", q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i+1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cur); cur = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i+1] === "\n") i++; row.push(cur); rows.push(row); row = []; cur = ""; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.filter(r => r.some(x => x.trim()));
+}
+
+$("csv").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f || !db) return;
+  const rows = parseCSV((await f.text()).replace(/^\uFEFF/, ""));
+  const head = (rows[0] || []).map(h => h.toLowerCase().trim());
+  const fi = head.indexOf("first name"), li = head.indexOf("last name");
+  const gi = head.findIndex(h => h.includes("group"));
+  const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
+  const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
+  if (ni < 0 || pi < 0) { $("addMsg").textContent = "Kolom nama atau nomor HP tidak ditemukan di file ini."; return; }
+  let ok = 0, dup = 0, bad = 0;
+  $("addMsg").textContent = "Mengimpor…";
+  for (const r of rows.slice(1)) {
+    if (gi >= 0 && !/member/i.test(r[gi] || "")) continue;
+    const nama = [r[ni], li >= 0 && fi >= 0 ? r[li] : ""].filter(x => x && x.trim()).join(" ");
+    try { const res = await addMember(nama, r[pi]); res === "ok" ? ok++ : res === "dup" ? dup++ : bad++; }
+    catch { bad++; }
+  }
+  $("addMsg").textContent = `Impor selesai: ${ok} member baru, ${dup} sudah ada, ${bad} dilewati.`;
+};
+
+$("save").onclick = async () => {
+  if (!db) return;
+  const tahap = [...new Set($("sTahap").value.split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 30))];
+  const v = { namaToko: $("sToko").value.trim() || DEF.namaToko, diskon: $("sDiskon").value.trim() || DEF.diskon,
+              tahap: tahap.length ? tahap : DEF.tahap, template: $("sTemplate").value || DEF.template };
+  $("save").disabled = true;
+  try { await db.doc("toko/pengaturan").set(v); $("saveMsg").textContent = "✓ Tersimpan untuk semua."; }
+  catch { $("saveMsg").textContent = "Gagal menyimpan."; }
+  $("save").disabled = false;
+  setTimeout(() => $("saveMsg").textContent = "", 3000);
+};
+
+showTab();
+renderSettings();
+renderAll();
+start();
+}
+</script>
+</body>
+</html>
