@@ -1,10 +1,10 @@
-// Ganti nilai di bawah dengan konfigurasi Web App dari Firebase Console
-// (Project settings > General > Your apps > SDK setup and configuration > Config).
+// Konfigurasi Web App Firebase project "promo member sam".
+// Nilai ini memang dipasang di halaman web (bukan rahasia); keamanan data diatur oleh firestore.rules.
 window.FIREBASE_CONFIG = {
-  apiKey: "ISI_API_KEY",
-  authDomain: "ISI_PROJECT_ID.firebaseapp.com",
-  projectId: "ISI_PROJECT_ID",
-  storageBucket: "ISI_PROJECT_ID.appspot.com",
-  messagingSenderId: "ISI_SENDER_ID",
-  appId: "ISI_APP_ID"
+  apiKey: "AIzaSyCq_y7P6-VHDJoY3nfQIiJpA9GJBRaVeYc",
+  authDomain: "promo-member-sam-c43fa.firebaseapp.com",
+  projectId: "promo-member-sam-c43fa",
+  storageBucket: "promo-member-sam-c43fa.firebasestorage.app",
+  messagingSenderId: "571054543236",
+  appId: "1:571054543236:web:0f8459a0aeb3bf43d68dd1"
 };
