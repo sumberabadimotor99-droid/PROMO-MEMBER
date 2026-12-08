@@ -16,4 +16,14 @@ Data disimpan di Firebase Firestore dan tersinkron **realtime** ke semua yang me
 4. **Project settings** (ikon gerigi) > **Your apps** > ikon **Web `</>`**, daftarkan app, salin objek `firebaseConfig`.
 5. Isi nilai-nilai itu ke `firebase-config.js`.
 
-Catatan: siapa pun yang tahu link halaman bisa melihat dan mengubah daftar member. Jangan sebarkan link di luar toko.
+## Login karyawan (email + PIN)
+
+Halaman hanya bisa dipakai setelah masuk dengan email dan PIN. Akun dibuat oleh pemilik toko, bukan oleh karyawan sendiri.
+
+1. Firebase Console > **Security > Authentication > Get started** > **Sign-in method** > **Email/Password** > aktifkan (Enable), Save.
+2. **Authentication > Settings > User actions**: matikan **Enable create (sign-up)** supaya orang lain tidak bisa membuat akun sendiri. Save.
+3. **Authentication > Users > Add user**: isi email karyawan dan PIN (minimal 6 angka). Ulangi untuk tiap karyawan.
+4. **Firestore Database > Rules**: tempel isi `firestore.rules` terbaru, Publish.
+
+Menghapus akses karyawan: Authentication > Users > titik tiga > Disable/Delete account.
+Ganti PIN: Authentication > Users > titik tiga > Reset password (dikirim ke email), atau hapus lalu buat ulang akunnya.
