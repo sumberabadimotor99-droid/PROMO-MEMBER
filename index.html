@@ -42,7 +42,8 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Plus Jakarta Sans",sys
 .bar i{display:block;height:100%;width:0;background:#fff;transition:width .4s}
 .barText{font-size:14px;margin-top:6px;opacity:.95}
 nav{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 -16px 16px;padding:0 16px;position:sticky;top:0;background:var(--bg);z-index:2}
-nav a{padding:14px 12px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
+nav{overflow-x:auto;scrollbar-width:none}
+nav a{white-space:nowrap;padding:14px 8px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent}
 nav a.on{color:var(--ink);border-color:var(--red)}
 h2{font-size:18px;margin:22px 0 8px}
 .muted{color:var(--muted);font-size:14px}
@@ -63,7 +64,7 @@ ul.list{list-style:none;margin:0;padding:0}
 ul.list li{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
 ul.list .who{flex:1}
 ul.list .who b{display:block;font-weight:600}
-ul.list .who span{color:var(--muted);font-size:14px;white-space:nowrap}
+ul.list .who span{color:var(--muted);font-size:14px}
 .del{border:0;background:none;color:var(--muted);min-width:44px;padding:0 8px}
 .del.ask{color:var(--red)}
 .grid{display:grid;gap:12px}
@@ -128,6 +129,7 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     <a href="#kirim" data-tab="kirim">Kirim</a>
     <a href="#member" data-tab="member">Member</a>
     <a href="#riwayat" data-tab="riwayat">Riwayat</a>
+    <a href="#ultah" data-tab="ultah">Ultah 🎂</a>
     <a href="#pengaturan" data-tab="pengaturan">Pengaturan</a>
   </nav>
 
@@ -191,6 +193,19 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     </table></div>
   </section>
 
+  <section id="tab-ultah" hidden>
+    <h2>Ulang tahun member</h2>
+    <div class="stats" id="ulStats"></div>
+    <div class="row" style="margin:8px 0">
+      <div class="seg" id="ulRange">
+        <button type="button" data-r="7">7 hari</button><button type="button" data-r="30" class="on">30 hari</button><button type="button" data-r="365">Semua</button>
+      </div>
+    </div>
+    <input type="search" class="search" id="qUl" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari ulang tahun">
+    <ul class="list" id="ulList"></ul>
+    <p class="muted" id="ulNoDob"></p>
+  </section>
+
   <section id="tab-pengaturan" hidden>
     <div class="grid">
       <label>Nama toko<input id="sToko"></label>
@@ -198,6 +213,8 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
       <label>Kirim pengingat (hari sebelum promo, pisah koma; 0 = hari H)<input id="sTahap"></label>
       <label>Isi pesan<textarea id="sTemplate"></textarea></label>
       <p class="muted" style="margin:0">Kode: {nama} {tanggal} {promo} {diskon} {toko} {kapan}</p>
+      <label>Pesan ucapan ulang tahun<textarea id="sUltah"></textarea></label>
+      <p class="muted" style="margin:0">Kode: {nama} {umur} {toko}</p>
       <div class="row"><button class="primary" id="save">Simpan pengaturan</button><span class="muted" id="saveMsg"></span></div>
     </div>
   </section>
@@ -217,6 +234,7 @@ const DEF = {
   namaToko: "Sumber Abadi Motor",
   diskon: "diskon 5% dengan minimal pembelian Rp200.000",
   tahap: [3, 1, 0],
+  templateUltah: "Selamat ulang tahun ke-{umur}, Kak {nama}! 🎂🎉\n\nSemoga sehat selalu, rezeki lancar, dan motornya makin awet. 🏍️\nSalam hangat dari keluarga besar {toko}. 🙏",
   template: "Halo Kak {nama} 👋\n\n{kapan} ada PROMO {promo} di {toko}! 🎉\nKhusus member: {diskon}.\n\n📅 Berlaku tanggal {tanggal}.\nJangan sampai kelewatan ya, Kak! 🏍️"
 };
 const $ = id => document.getElementById(id);
@@ -337,7 +355,7 @@ function renderMembers(){
     : list.map(m =>
     `<li><div class="who"><b>${esc(m.nama)}${isTag(m)}</b><span>${esc(hp(m.nomor))} · ${esc(daftarTeks(m))}${m.tglLahir ? " · " + esc(lahirTeks(m)) : ""}</span></div>
      ${canWrite ? `<button class="del" data-del="${esc(m.nomor)}" aria-label="Hapus ${esc(m.nama)}">Hapus</button>` : ""}</li>`).join("");
-  renderExport(); renderRiwayat();
+  renderExport(); renderRiwayat(); renderUltah();
 }
 
 function renderExport(){
@@ -372,15 +390,61 @@ function renderRiwayat(){
 
 function renderSettings(){
   $("sToko").value = S.namaToko; $("sDiskon").value = S.diskon;
-  $("sTahap").value = S.tahap.join(", "); $("sTemplate").value = S.template;
+  $("sTahap").value = S.tahap.join(", "); $("sTemplate").value = S.template; $("sUltah").value = S.templateUltah;
 }
 
 function renderAll(){ renderHero(); renderControls(); renderSend(); renderMembers(); }
 
+/* ---------- ulang tahun ---------- */
+let ulRange = 30, ulSent = {};
+function ultahBerikut(m){
+  if (!m.tglLahir) return null;
+  const [y, mo, d] = m.tglLahir.split("-").map(Number), t = today();
+  let tgl = new Date(t.getFullYear(), mo - 1, d);
+  if (tgl < t) tgl = new Date(t.getFullYear() + 1, mo - 1, d);
+  return { tgl, sisa: dayDiff(t, tgl), umur: tgl.getFullYear() - y };
+}
+const ulKey = (u, nomor) => `ultah_${u.tgl.getFullYear()}_${nomor}`;
+const pesanUltah = (m, u) => S.templateUltah.replaceAll("{nama}", m.nama).replaceAll("{umur}", u.umur).replaceAll("{toko}", S.namaToko);
+function renderUltah(){
+  const all = members.map(m => ({ m, u: ultahBerikut(m) })).filter(x => x.u);
+  const t = today(), c = f => all.filter(f).length;
+  $("ulStats").innerHTML = [["Hari ini", c(x => x.u.sisa === 0)], ["7 hari lagi", c(x => x.u.sisa <= 7)],
+    ["Bulan ini", c(x => x.u.tgl.getMonth() === t.getMonth() && x.u.tgl.getFullYear() === t.getFullYear())], ["Ada tgl lahir", all.length]]
+    .map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join("");
+  document.querySelectorAll("#ulRange button").forEach(b => b.classList.toggle("on", +b.dataset.r === ulRange));
+  const list = all.filter(x => x.u.sisa <= ulRange && cocok(x.m, $("qUl").value)).sort((a, b) => a.u.sisa - b.u.sisa || a.m.nama.localeCompare(b.m.nama));
+  const tanpa = members.length - all.length;
+  $("ulNoDob").textContent = tanpa ? `${tanpa} member belum punya tanggal lahir. Lengkapi lewat form Tambah member (isi nomor + tanggal lahir) atau impor ulang CSV dari iSeller.` : "";
+  if (!list.length) { $("ulList").innerHTML = `<li class="empty">${all.length ? "Tidak ada yang berulang tahun di rentang ini." : "Belum ada member dengan tanggal lahir."}</li>`; return; }
+  $("ulList").innerHTML = list.map(({ m, u }) => {
+    const ok = !!ulSent[ulKey(u, m.nomor)];
+    const kapanU = u.sisa === 0 ? "🎂 HARI INI" : u.sisa === 1 ? "besok" : `${u.sisa} hari lagi`;
+    const url = `https://wa.me/${m.nomor}?text=${encodeURIComponent(pesanUltah(m, u))}`;
+    return `<li><div class="who"><b>${esc(m.nama)}${u.sisa === 0 ? ' <span class="tag in">hari ini</span>' : ""}</b>
+      <span>${u.tgl.getDate()} ${BLN[u.tgl.getMonth()]} · ke-${u.umur} · ${kapanU} · ${esc(hp(m.nomor))}</span></div>
+      <a class="btn wa ${ok ? "done" : ""}" href="${esc(url)}" target="_blank" rel="noopener" data-ul="${esc(ulKey(u, m.nomor))}" data-n="${esc(m.nomor)}">${ok ? "✓ Terkirim" : "Kirim ucapan"}</a></li>`;
+  }).join("");
+}
+$("ulRange").onclick = e => { const b = e.target.closest("button[data-r]"); if (!b) return; ulRange = +b.dataset.r; renderUltah(); };
+$("qUl").oninput = () => renderUltah();
+$("ulList").addEventListener("click", e => {
+  const a = e.target.closest("a[data-ul]"); if (!a || !db) return;
+  const key = a.dataset.ul; if (ulSent[key]) return;
+  db.collection("kirim").doc(key).set({ key: "ultah", ulKey: key, nomor: a.dataset.n, waktu: Date.now() }).catch(() => {});
+});
+function subscribeUltah(){
+  db.collection("kirim").where("key", "==", "ultah").onSnapshot(snap => {
+    ulSent = {}; snap.docs.forEach(d => { const v = d.data(); if (v && v.ulKey) ulSent[v.ulKey] = v.waktu; });
+    renderUltah();
+  }, () => {});
+}
+
 /* ---------- tabs ---------- */
 function showTab(){
-  const tab = ["kirim","member","riwayat","pengaturan"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "kirim";
-  for (const s of ["kirim","member","riwayat","pengaturan"]) $("tab-" + s).hidden = s !== tab;
+  const TABS = ["kirim","member","riwayat","ultah","pengaturan"];
+  const tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "kirim";
+  for (const s of TABS) $("tab-" + s).hidden = s !== tab;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
 }
 addEventListener("hashchange", showTab);
@@ -451,6 +515,7 @@ function startData(){
   }, () => { clearTimeout(timer); $("status").textContent = "Data bersama terputus. Muat ulang halaman nanti."; });
 
   subscribeSent();
+  subscribeUltah();
 }
 
 /* ---------- events ---------- */
@@ -620,7 +685,8 @@ $("save").onclick = async () => {
   if (!db) return;
   const tahap = [...new Set($("sTahap").value.split(/[,\s]+/).map(Number).filter(n => Number.isInteger(n) && n >= 0 && n <= 30))];
   const v = { namaToko: $("sToko").value.trim() || DEF.namaToko, diskon: $("sDiskon").value.trim() || DEF.diskon,
-              tahap: tahap.length ? tahap : DEF.tahap, template: $("sTemplate").value || DEF.template };
+              tahap: tahap.length ? tahap : DEF.tahap, template: $("sTemplate").value || DEF.template,
+              templateUltah: $("sUltah").value || DEF.templateUltah };
   $("save").disabled = true;
   try { await db.doc("toko/pengaturan").set(v); $("saveMsg").textContent = "✓ Tersimpan untuk semua."; }
   catch { $("saveMsg").textContent = "Gagal menyimpan."; }
