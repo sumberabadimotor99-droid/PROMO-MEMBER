@@ -660,7 +660,7 @@ const IS_HEAD = ["Id","First Name","Last Name","Email","Gender","Birthday","Phon
 const csvCell = v => /[",\n;]/.test(String(v)) && !/^[a-z]+;$/i.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
 function isRow(m){
   const parts = m.nama.trim().split(/\s+/), first = parts.shift() || "", last = parts.join(" ");
-  const v = { "First Name": first, "Last Name": last, "Birthday": m.tglLahir || "", "Phone": hp(m.nomor), "Country code": "ID", "tags": "vip;" };
+  const v = { "Id": `member-${hp(m.nomor)}`, "First Name": first, "Last Name": last, "Birthday": m.tglLahir || "", "Phone": hp(m.nomor), "Country code": "ID", "tags": "vip;" };
   return IS_HEAD.map(h => csvCell(v[h] ?? "")).join(",");
 }
 let exPending = [];
