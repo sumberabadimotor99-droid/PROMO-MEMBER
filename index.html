@@ -51,6 +51,7 @@ select,input,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 textarea{width:100%;min-height:150px;resize:vertical}
 button,.btn{font:inherit;font-weight:600;min-height:44px;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
 button:focus-visible,.btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,nav a:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 50%,transparent);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
 .primary{background:var(--red);border-color:var(--red);color:#fff}
 .wa{background:var(--wa);border-color:var(--wa);color:#fff}
 .wa.done{background:var(--okbg);border-color:transparent;color:var(--ok)}
@@ -76,6 +77,21 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}
 .login .err{color:var(--red);font-weight:600;min-height:1.5em;margin:0}
 .userbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:24px}
 .userbar button{min-height:36px;padding:6px 12px;font-size:14px}
+.search{width:100%;margin:4px 0 8px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:1px;white-space:nowrap}
+.tag.in{background:var(--okbg);color:var(--ok)}
+.tag.out{background:var(--soft);color:var(--muted)}
+.box{background:var(--soft);border-radius:12px;padding:14px;margin-top:8px}
+.box p{margin:0 0 10px}
+table.rek{width:100%;border-collapse:collapse;font-size:15px}
+table.rek th,table.rek td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+table.rek th{font-size:13px;color:var(--muted);font-weight:600}
+table.rek td.num,table.rek th.num{white-space:nowrap}
+table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.stats div{background:var(--soft);border-radius:12px;padding:10px 14px;flex:1 1 120px}
+.stats b{display:block;font-size:24px;line-height:1.1}
+.stats span{font-size:13px;color:var(--muted)}
 [hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){.bar i{transition:none}}
 </style>
@@ -111,6 +127,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}
   <nav>
     <a href="#kirim" data-tab="kirim">Kirim</a>
     <a href="#member" data-tab="member">Member</a>
+    <a href="#riwayat" data-tab="riwayat">Riwayat</a>
     <a href="#pengaturan" data-tab="pengaturan">Pengaturan</a>
   </nav>
 
@@ -126,6 +143,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}
 
     <h2>Atau satu per satu</h2>
     <p class="muted" style="margin-top:0">Tanda "Terkirim" langsung terlihat oleh semua yang membuka halaman ini.</p>
+    <input type="search" class="search" id="qSend" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari member">
     <ul class="list" id="sendList"></ul>
   </section>
 
@@ -138,9 +156,36 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}
     </form>
     <p class="muted" id="addMsg"></p>
     <div class="row"><label class="btn" style="font-size:16px">Impor CSV dari iSeller<input type="file" id="csv" accept=".csv,.txt" hidden></label></div>
-    <p class="muted">Ekspor daftar pelanggan dari iSeller. Hanya grup "Member" yang diambil; nomor yang sudah ada tidak dobel.</p>
+    <p class="muted">Ekspor daftar pelanggan dari iSeller. Hanya grup "Member" yang diambil; nomor yang sudah ada tidak dobel. Member dari file ini otomatis ditandai "sudah di iSeller".</p>
+
+    <h2>Masukkan ke iSeller</h2>
+    <div class="box">
+      <p id="exInfo">Menghitung…</p>
+      <div class="row">
+        <button class="primary" id="exNew" type="button">Unduh CSV member baru</button>
+        <button id="exAll" type="button">Unduh semua member</button>
+      </div>
+      <div id="exAsk" hidden style="margin-top:12px">
+        <p id="exAskText"></p>
+        <div class="row"><button class="primary" id="exMark" type="button">✓ Sudah masuk iSeller</button><button id="exCancel" type="button">Belum</button></div>
+      </div>
+      <p class="muted" id="exMsg" style="margin:8px 0 0"></p>
+    </div>
+
     <h2 id="memberTitle">Daftar member</h2>
+    <input type="search" class="search" id="qMember" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari member">
     <ul class="list" id="memberList"></ul>
+  </section>
+
+  <section id="tab-riwayat" hidden>
+    <h2>Rekap pendaftaran member</h2>
+    <div class="stats" id="rekStats"></div>
+    <input type="search" class="search" id="qRek" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari di riwayat">
+    <p class="muted" style="margin:0 0 8px">Terbaru di atas. Jam memakai jam HP ini. Member dari iSeller memakai tanggal gabung di iSeller (tanpa jam).</p>
+    <div style="overflow-x:auto"><table class="rek">
+      <thead><tr><th class="num">Jam</th><th>Nama</th><th class="num">No. WA</th><th>iSeller</th></tr></thead>
+      <tbody id="rekBody"></tbody>
+    </table></div>
   </section>
 
   <section id="tab-pengaturan" hidden>
@@ -186,6 +231,27 @@ const full = d => `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
 const stageLabel = n => n === 0 ? "Hari H" : `H-${n}`;
 const kapan = n => n === 0 ? "HARI INI" : n === 1 ? "BESOK" : `${n} hari lagi`;
 const hp = n => n.startsWith("62") ? "0" + n.slice(2) : n;
+const BLN = ["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
+const two = x => String(x).padStart(2, "0");
+const tglPendek = d => `${d.getDate()} ${BLN[d.getMonth()]} ${d.getFullYear()}`;
+const jam = d => `${two(d.getHours())}.${two(d.getMinutes())}`;
+const ddmmyyyy = d => `${two(d.getDate())}-${two(d.getMonth()+1)}-${d.getFullYear()}`;
+function parseDmy(s){ const m = String(s || "").trim().match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})$/); if (!m) return null; const d = new Date(+m[3], +m[2]-1, +m[1]); return isNaN(d) ? null : d; }
+/* waktu daftar: tanggal gabung iSeller (tanpa jam) kalau ada, kalau tidak waktu ditambahkan di sini */
+function daftarInfo(m){
+  const j = m.joinIseller ? parseDmy(m.joinIseller) : null;
+  if (j) return { d: j, jam: false };
+  if (m.ditambah) return { d: new Date(m.ditambah), jam: true };
+  return null;
+}
+const daftarTeks = m => { const i = daftarInfo(m); return i ? `Daftar ${tglPendek(i.d)}${i.jam ? ", " + jam(i.d) : ""}` : ""; };
+function cocok(m, q){
+  q = q.trim().toLowerCase(); if (!q) return true;
+  if (m.nama.toLowerCase().includes(q)) return true;
+  const dg = q.replace(/\D/g, "");
+  return dg.length >= 3 && (m.nomor.includes(dg) || hp(m.nomor).includes(dg));
+}
+const isTag = m => m.diIseller ? `<span class="tag in">✓ iSeller</span>` : `<span class="tag out">belum iSeller</span>`;
 
 function promos(){
   const t = today(), out = [];
@@ -247,7 +313,9 @@ function renderSend(){
   $("bar").style.width = members.length ? (done / members.length * 100) + "%" : "0";
   $("barText").textContent = `Promo ${pname(d)} · ${stageLabel(selStage)}: ${done} dari ${members.length} member sudah dikirimi`;
   if (!members.length) { $("sendList").innerHTML = `<li class="empty">Belum ada member. Tambahkan di tab Member.</li>`; return; }
-  $("sendList").innerHTML = members.map(m => {
+  const list = members.filter(m => cocok(m, $("qSend").value));
+  if (!list.length) { $("sendList").innerHTML = `<li class="empty">Tidak ada member yang cocok.</li>`; return; }
+  $("sendList").innerHTML = list.map(m => {
     const url = `https://wa.me/${m.nomor}?text=${encodeURIComponent(message(m.nama, d, selStage))}`;
     const ok = !!sent[m.nomor];
     return `<li><div class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}</span></div>
@@ -256,11 +324,44 @@ function renderSend(){
 }
 
 function renderMembers(){
-  $("memberTitle").textContent = `Daftar member (${members.length})`;
-  $("memberList").innerHTML = members.length ? members.map(m =>
-    `<li><div class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}</span></div>
-     ${canWrite ? `<button class="del" data-del="${esc(m.nomor)}" aria-label="Hapus ${esc(m.nama)}">Hapus</button>` : ""}</li>`).join("")
-    : `<li class="empty">Belum ada member.</li>`;
+  const list = members.filter(m => cocok(m, $("qMember").value));
+  $("memberTitle").textContent = list.length === members.length ? `Daftar member (${members.length})` : `Daftar member (${list.length} dari ${members.length})`;
+  $("memberList").innerHTML = !members.length ? `<li class="empty">Belum ada member.</li>`
+    : !list.length ? `<li class="empty">Tidak ada member yang cocok.</li>`
+    : list.map(m =>
+    `<li><div class="who"><b>${esc(m.nama)}${isTag(m)}</b><span>${esc(hp(m.nomor))} · ${esc(daftarTeks(m))}</span></div>
+     ${canWrite ? `<button class="del" data-del="${esc(m.nomor)}" aria-label="Hapus ${esc(m.nama)}">Hapus</button>` : ""}</li>`).join("");
+  renderExport(); renderRiwayat();
+}
+
+function renderExport(){
+  const baru = members.filter(m => !m.diIseller).length;
+  $("exInfo").textContent = !members.length ? "Belum ada member."
+    : baru ? `${baru} member belum masuk iSeller. Unduh CSV-nya, lalu import di iSeller (Customers → Import).`
+    : "Semua member sudah masuk iSeller. Tidak ada yang perlu diimpor.";
+  $("exNew").disabled = !baru;
+}
+
+function renderRiwayat(){
+  const t = today(), w = new Date(t); w.setDate(w.getDate() - 6);
+  const m0 = new Date(t.getFullYear(), t.getMonth(), 1);
+  const inf = members.map(m => ({ m, i: daftarInfo(m) }));
+  const n = from => inf.filter(x => x.i && x.i.d >= from).length;
+  $("rekStats").innerHTML = [["Hari ini", n(t)], ["7 hari terakhir", n(w)], ["Bulan ini", n(m0)], ["Total member", members.length]]
+    .map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join("");
+  const rows = inf.filter(x => cocok(x.m, $("qRek").value))
+    .sort((a, b) => (b.i ? +b.i.d : 0) - (a.i ? +a.i.d : 0) || (b.m.ditambah || 0) - (a.m.ditambah || 0));
+  if (!rows.length) { $("rekBody").innerHTML = `<tr><td colspan="4" class="muted">${members.length ? "Tidak ada yang cocok." : "Belum ada member."}</td></tr>`; return; }
+  let html = "", last = "";
+  for (const { m, i } of rows) {
+    const day = i ? tglPendek(i.d) : "Tanpa tanggal";
+    if (day !== last) {
+      const cnt = rows.filter(x => (x.i ? tglPendek(x.i.d) : "Tanpa tanggal") === day).length;
+      html += `<tr class="day"><td colspan="4">${esc(day)} · ${cnt} member</td></tr>`; last = day;
+    }
+    html += `<tr><td class="num">${i && i.jam ? jam(i.d) : "–"}</td><td>${esc(m.nama)}</td><td class="num">${esc(hp(m.nomor))}</td><td>${m.diIseller ? "✓" : "belum"}</td></tr>`;
+  }
+  $("rekBody").innerHTML = html;
 }
 
 function renderSettings(){
@@ -272,8 +373,8 @@ function renderAll(){ renderHero(); renderControls(); renderSend(); renderMember
 
 /* ---------- tabs ---------- */
 function showTab(){
-  const tab = ["kirim","member","pengaturan"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "kirim";
-  for (const s of ["kirim","member","pengaturan"]) $("tab-" + s).hidden = s !== tab;
+  const tab = ["kirim","member","riwayat","pengaturan"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "kirim";
+  for (const s of ["kirim","member","riwayat","pengaturan"]) $("tab-" + s).hidden = s !== tab;
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === tab));
 }
 addEventListener("hashchange", showTab);
@@ -363,12 +464,13 @@ $("sendList").addEventListener("click", e => {
   db.collection("kirim").doc(`${key}_${n}`).set({ key, nomor: n, waktu: Date.now() }).catch(() => {});
 });
 
-async function addMember(nama, nomor){
+async function addMember(nama, nomor, extra = {}){
   const n = normPhone(nomor); nama = titleCase(nama);
   if (!nama || !n) return "invalid";
   if (members.some(m => m.nomor === n)) return "dup";
-  await db.collection("member").doc(n).set({ nama, nomor: n, ditambah: Date.now() });
-  members.push({ nama, nomor: n });
+  const doc = { nama, nomor: n, ditambah: Date.now(), sumber: "manual", ...extra };
+  await db.collection("member").doc(n).set(doc);
+  members.push(doc);
   return "ok";
 }
 
@@ -414,16 +516,77 @@ $("csv").onchange = async e => {
   const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
   const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
   if (ni < 0 || pi < 0) { $("addMsg").textContent = "Kolom nama atau nomor HP tidak ditemukan di file ini."; return; }
-  let ok = 0, dup = 0, bad = 0;
+  const ji = head.findIndex(h => /join/.test(h));
+  let ok = 0, dup = 0, bad = 0, tandai = 0;
   $("addMsg").textContent = "Mengimpor…";
   for (const r of rows.slice(1)) {
     if (gi >= 0 && !/member/i.test(r[gi] || "")) continue;
     const nama = [r[ni], li >= 0 && fi >= 0 ? r[li] : ""].filter(x => x && x.trim()).join(" ");
-    try { const res = await addMember(nama, r[pi]); res === "ok" ? ok++ : res === "dup" ? dup++ : bad++; }
-    catch { bad++; }
+    const join = ji >= 0 && parseDmy(r[ji]) ? r[ji].trim() : "";
+    const extra = { sumber: "iseller", diIseller: Date.now(), ...(join ? { joinIseller: join } : {}) };
+    try {
+      const res = await addMember(nama, r[pi], extra);
+      if (res === "ok") ok++;
+      else if (res === "dup") {
+        dup++;
+        const n = normPhone(r[pi]), m = members.find(x => x.nomor === n);
+        if (m && (!m.diIseller || (join && !m.joinIseller))) {
+          const upd = { diIseller: m.diIseller || Date.now(), ...(join && !m.joinIseller ? { joinIseller: join } : {}) };
+          await db.collection("member").doc(n).set(upd, { merge: true });
+          Object.assign(m, upd); tandai++;
+        }
+      } else bad++;
+    } catch { bad++; }
   }
-  $("addMsg").textContent = `Impor selesai: ${ok} member baru, ${dup} sudah ada, ${bad} dilewati.`;
+  $("addMsg").textContent = `Impor selesai: ${ok} member baru, ${dup} sudah ada${tandai ? ` (${tandai} ditandai sudah di iSeller)` : ""}, ${bad} dilewati.`;
+  renderMembers();
 };
+
+/* ---------- ekspor ke iSeller ---------- */
+const IS_HEAD = ["Id","Customer Group","First Name","Last Name","Email","Gender","Birthday","Nomor Telepon","Address","Address2","Zip","City","State","Country Code","Tags","Current Loyalty Point","Used Loyalty Point","Expired Loyalty Point","Total Orders","Last Order Reference","Join date","Last Order Date"];
+const csvCell = v => v === "" ? "" : `"${String(v).replace(/"/g, '""')}"`;
+function isRow(m){
+  const parts = m.nama.trim().split(/\s+/), first = parts.shift() || "", last = parts.join(" ");
+  const i = daftarInfo(m), join = m.joinIseller || (i ? ddmmyyyy(i.d) : ddmmyyyy(new Date()));
+  const v = { "Customer Group": "Member", "First Name": first, "Last Name": last, "Nomor Telepon": `+${m.nomor}\t`, "Tags": "Vip",
+              "Used Loyalty Point": "0", "Expired Loyalty Point": "0", "Total Orders": "0", "Join date": join };
+  return IS_HEAD.map(h => csvCell(v[h] ?? "")).join(",");
+}
+let exPending = [];
+function unduh(list, nama){
+  const text = IS_HEAD.join(",") + "\n" + list.map(isRow).join("\n") + "\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+  a.download = nama; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function mulaiEkspor(list, label){
+  if (!list.length) return;
+  const t = new Date();
+  unduh(list, `member-iseller-${label}-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
+  exPending = list.filter(m => !m.diIseller).map(m => m.nomor);
+  $("exMsg").textContent = `File berisi ${list.length} member sudah diunduh.`;
+  if (exPending.length) { $("exAskText").textContent = `Setelah berhasil di-import di iSeller, tandai ${exPending.length} member ini sebagai sudah masuk supaya tidak ikut lagi di ekspor berikutnya.`; $("exAsk").hidden = false; }
+  else $("exAsk").hidden = true;
+}
+$("exNew").onclick = () => mulaiEkspor(members.filter(m => !m.diIseller), "baru");
+$("exAll").onclick = () => mulaiEkspor(members, "semua");
+$("exCancel").onclick = () => { exPending = []; $("exAsk").hidden = true; $("exMsg").textContent = "Tidak ditandai. Member itu tetap ikut di ekspor berikutnya."; };
+$("exMark").onclick = async () => {
+  if (!db || !exPending.length) return;
+  $("exMark").disabled = true; let n = 0;
+  const now = Date.now();
+  for (const nomor of exPending) {
+    try { await db.collection("member").doc(nomor).set({ diIseller: now }, { merge: true }); n++; } catch {}
+  }
+  exPending = []; $("exAsk").hidden = true; $("exMark").disabled = false;
+  $("exMsg").textContent = `✓ ${n} member ditandai sudah masuk iSeller.`;
+};
+
+/* ---------- pencarian ---------- */
+$("qSend").oninput = () => renderSend();
+$("qMember").oninput = () => renderMembers();
+$("qRek").oninput = () => renderRiwayat();
 
 $("save").onclick = async () => {
   if (!db) return;
