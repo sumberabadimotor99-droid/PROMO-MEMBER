@@ -203,7 +203,11 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     </div>
     <input type="search" class="search" id="qUl" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari ulang tahun">
     <ul class="list" id="ulList"></ul>
-    <p class="muted" id="ulNoDob"></p>
+    <div id="ulIsiWrap" hidden>
+      <h2 id="ulIsiTitle">Belum ada tanggal lahir</h2>
+      <p class="muted" style="margin:0 0 4px">Isi tanggal lahirnya lalu tekan Simpan. Belum tahu? Tekan <b>Tanya WA</b> untuk menanyakannya ke member.</p>
+      <ul class="list" id="ulIsi"></ul>
+    </div>
   </section>
 
   <section id="tab-pengaturan" hidden>
@@ -414,8 +418,7 @@ function renderUltah(){
     .map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join("");
   document.querySelectorAll("#ulRange button").forEach(b => b.classList.toggle("on", +b.dataset.r === ulRange));
   const list = all.filter(x => x.u.sisa <= ulRange && cocok(x.m, $("qUl").value)).sort((a, b) => a.u.sisa - b.u.sisa || a.m.nama.localeCompare(b.m.nama));
-  const tanpa = members.length - all.length;
-  $("ulNoDob").textContent = tanpa ? `${tanpa} member belum punya tanggal lahir. Lengkapi lewat form Tambah member (isi nomor + tanggal lahir) atau impor ulang CSV dari iSeller.` : "";
+  renderIsiLahir();
   if (!list.length) { $("ulList").innerHTML = `<li class="empty">${all.length ? "Tidak ada yang berulang tahun di rentang ini." : "Belum ada member dengan tanggal lahir."}</li>`; return; }
   $("ulList").innerHTML = list.map(({ m, u }) => {
     const ok = !!ulSent[ulKey(u, m.nomor)];
@@ -426,6 +429,36 @@ function renderUltah(){
       <a class="btn wa ${ok ? "done" : ""}" href="${esc(url)}" target="_blank" rel="noopener" data-ul="${esc(ulKey(u, m.nomor))}" data-n="${esc(m.nomor)}">${ok ? "✓ Terkirim" : "Kirim ucapan"}</a></li>`;
   }).join("");
 }
+function renderIsiLahir(){
+  const kosong = members.filter(m => !m.tglLahir && cocok(m, $("qUl").value));
+  const total = members.filter(m => !m.tglLahir).length;
+  $("ulIsiWrap").hidden = !total;
+  $("ulIsiTitle").textContent = `Belum ada tanggal lahir (${total})`;
+  const ae = document.activeElement;
+  if (ae && ae.closest && ae.closest("#ulIsi")) return; /* jangan ganggu yang sedang mengisi */
+  const maxD = pid(today());
+  $("ulIsi").innerHTML = kosong.length ? kosong.map(m => {
+    const tanya = `https://wa.me/${m.nomor}?text=${encodeURIComponent(`Halo Kak ${m.nama} 👋\nIni dari ${S.namaToko}. Boleh kami tahu tanggal lahir Kakak? Supaya kami bisa kirim ucapan dan promo spesial di hari ulang tahun Kakak. 🎂\nTerima kasih! 🙏`)}`;
+    return `<li style="flex-wrap:wrap"><div class="who" style="flex:1 1 150px"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}</span></div>
+      <div class="row" style="gap:6px;flex:1 1 220px;justify-content:flex-end">
+        <input type="date" max="${maxD}" data-lahir="${esc(m.nomor)}" aria-label="Tanggal lahir ${esc(m.nama)}" style="flex:1 1 140px">
+        <button type="button" class="primary" data-simpan="${esc(m.nomor)}">Simpan</button>
+        <a class="btn" href="${esc(tanya)}" target="_blank" rel="noopener">Tanya WA</a>
+      </div></li>`;
+  }).join("") : `<li class="empty">Tidak ada yang cocok.</li>`;
+}
+$("ulIsi").addEventListener("click", async e => {
+  const b = e.target.closest("button[data-simpan]"); if (!b || !db) return;
+  const nomor = b.dataset.simpan, inp = $("ulIsi").querySelector(`input[data-lahir="${nomor}"]`);
+  const v = isoLahir(inp && inp.value);
+  if (!v || v > pid(today())) { inp && inp.focus(); b.textContent = "Isi tanggal"; setTimeout(() => b.textContent = "Simpan", 2000); return; }
+  b.disabled = true; b.textContent = "Menyimpan…";
+  try {
+    await db.collection("member").doc(nomor).set({ tglLahir: v }, { merge: true });
+    const m = members.find(x => x.nomor === nomor); if (m) m.tglLahir = v;
+    b.blur(); renderUltah(); renderMembers();
+  } catch { b.disabled = false; b.textContent = "Gagal, coba lagi"; }
+});
 $("ulRange").onclick = e => { const b = e.target.closest("button[data-r]"); if (!b) return; ulRange = +b.dataset.r; renderUltah(); };
 $("qUl").oninput = () => renderUltah();
 $("ulList").addEventListener("click", e => {
