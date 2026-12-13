@@ -152,6 +152,7 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     <form class="row" id="addForm">
       <input id="nNama" placeholder="Nama" style="flex:1 1 160px" autocomplete="off">
       <input id="nNomor" placeholder="No. WA, contoh 0812…" inputmode="tel" style="flex:1 1 160px" autocomplete="off">
+      <label style="flex:1 1 160px;font-weight:600;font-size:13px;gap:2px">Tanggal lahir<input id="nLahir" type="date" max="" style="width:100%"></label>
       <button class="primary" type="submit">Tambah</button>
     </form>
     <p class="muted" id="addMsg"></p>
@@ -170,6 +171,8 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
         <div class="row"><button class="primary" id="exMark" type="button">✓ Sudah masuk iSeller</button><button id="exCancel" type="button">Belum</button></div>
       </div>
       <p class="muted" id="exMsg" style="margin:8px 0 0"></p>
+      <button id="exUndo" type="button" hidden style="margin-top:8px">Batalkan tanda barusan</button>
+      <p class="muted" style="margin:10px 0 0">Di iSeller: Pelanggan → Impor → pilih file ini. Tag "vip" ikut terisi; grup pelanggan "Member" diatur di iSeller. Salah tandai satu member? Ketuk label <b>✓ iSeller</b>-nya dua kali.</p>
     </div>
 
     <h2 id="memberTitle">Daftar member</h2>
@@ -244,6 +247,9 @@ function daftarInfo(m){
   if (m.ditambah) return { d: new Date(m.ditambah), jam: true };
   return null;
 }
+/* tanggal lahir disimpan "YYYY-MM-DD" */
+function isoLahir(s){ s = String(s || "").trim(); if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s; const d = parseDmy(s); return d ? `${d.getFullYear()}-${two(d.getMonth()+1)}-${two(d.getDate())}` : ""; }
+const lahirTeks = m => { if (!m.tglLahir) return ""; const [y, mo, d] = m.tglLahir.split("-").map(Number); return `Lahir ${d} ${BLN[mo-1]} ${y}`; };
 const daftarTeks = m => { const i = daftarInfo(m); return i ? `Daftar ${tglPendek(i.d)}${i.jam ? ", " + jam(i.d) : ""}` : ""; };
 function cocok(m, q){
   q = q.trim().toLowerCase(); if (!q) return true;
@@ -251,7 +257,7 @@ function cocok(m, q){
   const dg = q.replace(/\D/g, "");
   return dg.length >= 3 && (m.nomor.includes(dg) || hp(m.nomor).includes(dg));
 }
-const isTag = m => m.diIseller ? `<span class="tag in">✓ iSeller</span>` : `<span class="tag out">belum iSeller</span>`;
+const isTag = m => m.diIseller ? `<span class="tag in" data-n="${esc(m.nomor)}" role="button" tabindex="0" style="cursor:pointer" title="Ketuk 2x untuk membatalkan">✓ iSeller</span>` : `<span class="tag out">belum iSeller</span>`;
 
 function promos(){
   const t = today(), out = [];
@@ -329,7 +335,7 @@ function renderMembers(){
   $("memberList").innerHTML = !members.length ? `<li class="empty">Belum ada member.</li>`
     : !list.length ? `<li class="empty">Tidak ada member yang cocok.</li>`
     : list.map(m =>
-    `<li><div class="who"><b>${esc(m.nama)}${isTag(m)}</b><span>${esc(hp(m.nomor))} · ${esc(daftarTeks(m))}</span></div>
+    `<li><div class="who"><b>${esc(m.nama)}${isTag(m)}</b><span>${esc(hp(m.nomor))} · ${esc(daftarTeks(m))}${m.tglLahir ? " · " + esc(lahirTeks(m)) : ""}</span></div>
      ${canWrite ? `<button class="del" data-del="${esc(m.nomor)}" aria-label="Hapus ${esc(m.nama)}">Hapus</button>` : ""}</li>`).join("");
   renderExport(); renderRiwayat();
 }
@@ -337,7 +343,7 @@ function renderMembers(){
 function renderExport(){
   const baru = members.filter(m => !m.diIseller).length;
   $("exInfo").textContent = !members.length ? "Belum ada member."
-    : baru ? `${baru} member belum masuk iSeller. Unduh CSV-nya, lalu import di iSeller (Customers → Import).`
+    : baru ? `${baru} member belum masuk iSeller. Unduh CSV-nya, lalu impor di iSeller (Pelanggan → Impor).`
     : "Semua member sudah masuk iSeller. Tidak ada yang perlu diimpor.";
   $("exNew").disabled = !baru;
 }
@@ -478,9 +484,15 @@ $("addForm").onsubmit = async e => {
   e.preventDefault();
   if (!db) return;
   try {
-    const r = await addMember($("nNama").value, $("nNomor").value);
-    $("addMsg").textContent = r === "ok" ? "✓ Member ditambahkan." : r === "dup" ? "Nomor ini sudah terdaftar." : "Isi nama dan nomor WA yang benar.";
-    if (r === "ok") { $("nNama").value = ""; $("nNomor").value = ""; $("nNama").focus(); }
+    const lahir = isoLahir($("nLahir").value);
+    const r = await addMember($("nNama").value, $("nNomor").value, lahir ? { tglLahir: lahir } : {});
+    let msg = r === "ok" ? "✓ Member ditambahkan." : r === "dup" ? "Nomor ini sudah terdaftar." : "Isi nama dan nomor WA yang benar.";
+    if (r === "dup" && lahir) {
+      const n = normPhone($("nNomor").value), m = members.find(x => x.nomor === n);
+      if (m && !m.tglLahir) { await db.collection("member").doc(n).set({ tglLahir: lahir }, { merge: true }); m.tglLahir = lahir; msg = "Nomor ini sudah terdaftar. Tanggal lahirnya sudah dilengkapi."; renderMembers(); }
+    }
+    $("addMsg").textContent = msg;
+    if (r === "ok") { $("nNama").value = ""; $("nNomor").value = ""; $("nLahir").value = ""; $("nNama").focus(); }
   } catch { $("addMsg").textContent = "Gagal menyimpan. Coba lagi."; }
 };
 
@@ -517,21 +529,23 @@ $("csv").onchange = async e => {
   const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
   if (ni < 0 || pi < 0) { $("addMsg").textContent = "Kolom nama atau nomor HP tidak ditemukan di file ini."; return; }
   const ji = head.findIndex(h => /join/.test(h));
+  const bi = head.findIndex(h => /(birthday|lahir)/.test(h));
   let ok = 0, dup = 0, bad = 0, tandai = 0;
   $("addMsg").textContent = "Mengimpor…";
   for (const r of rows.slice(1)) {
     if (gi >= 0 && !/member/i.test(r[gi] || "")) continue;
     const nama = [r[ni], li >= 0 && fi >= 0 ? r[li] : ""].filter(x => x && x.trim()).join(" ");
     const join = ji >= 0 && parseDmy(r[ji]) ? r[ji].trim() : "";
-    const extra = { sumber: "iseller", diIseller: Date.now(), ...(join ? { joinIseller: join } : {}) };
+    const lahir = bi >= 0 ? isoLahir(r[bi]) : "";
+    const extra = { sumber: "iseller", diIseller: Date.now(), ...(join ? { joinIseller: join } : {}), ...(lahir ? { tglLahir: lahir } : {}) };
     try {
       const res = await addMember(nama, r[pi], extra);
       if (res === "ok") ok++;
       else if (res === "dup") {
         dup++;
         const n = normPhone(r[pi]), m = members.find(x => x.nomor === n);
-        if (m && (!m.diIseller || (join && !m.joinIseller))) {
-          const upd = { diIseller: m.diIseller || Date.now(), ...(join && !m.joinIseller ? { joinIseller: join } : {}) };
+        if (m && (!m.diIseller || (join && !m.joinIseller) || (lahir && !m.tglLahir))) {
+          const upd = { diIseller: m.diIseller || Date.now(), ...(join && !m.joinIseller ? { joinIseller: join } : {}), ...(lahir && !m.tglLahir ? { tglLahir: lahir } : {}) };
           await db.collection("member").doc(n).set(upd, { merge: true });
           Object.assign(m, upd); tandai++;
         }
@@ -543,13 +557,12 @@ $("csv").onchange = async e => {
 };
 
 /* ---------- ekspor ke iSeller ---------- */
-const IS_HEAD = ["Id","Customer Group","First Name","Last Name","Email","Gender","Birthday","Nomor Telepon","Address","Address2","Zip","City","State","Country Code","Tags","Current Loyalty Point","Used Loyalty Point","Expired Loyalty Point","Total Orders","Last Order Reference","Join date","Last Order Date"];
-const csvCell = v => v === "" ? "" : `"${String(v).replace(/"/g, '""')}"`;
+/* format sesuai template Impor Pelanggan iSeller */
+const IS_HEAD = ["Id","First Name","Last Name","Email","Gender","Birthday","Phone","Address","Address2","Zip","City","State","Country code","tags"];
+const csvCell = v => /[",\n;]/.test(String(v)) && !/^[a-z]+;$/i.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
 function isRow(m){
   const parts = m.nama.trim().split(/\s+/), first = parts.shift() || "", last = parts.join(" ");
-  const i = daftarInfo(m), join = m.joinIseller || (i ? ddmmyyyy(i.d) : ddmmyyyy(new Date()));
-  const v = { "Customer Group": "Member", "First Name": first, "Last Name": last, "Nomor Telepon": `+${m.nomor}\t`, "Tags": "Vip",
-              "Used Loyalty Point": "0", "Expired Loyalty Point": "0", "Total Orders": "0", "Join date": join };
+  const v = { "First Name": first, "Last Name": last, "Birthday": m.tglLahir || "", "Phone": hp(m.nomor), "Country code": "ID", "tags": "vip;" };
   return IS_HEAD.map(h => csvCell(v[h] ?? "")).join(",");
 }
 let exPending = [];
@@ -579,9 +592,24 @@ $("exMark").onclick = async () => {
   for (const nomor of exPending) {
     try { await db.collection("member").doc(nomor).set({ diIseller: now }, { merge: true }); n++; } catch {}
   }
-  exPending = []; $("exAsk").hidden = true; $("exMark").disabled = false;
+  exLast = exPending; exPending = []; $("exAsk").hidden = true; $("exMark").disabled = false;
   $("exMsg").textContent = `✓ ${n} member ditandai sudah masuk iSeller.`;
+  $("exUndo").hidden = false;
 };
+let exLast = [];
+$("exUndo").onclick = async () => {
+  if (!db || !exLast.length) return;
+  $("exUndo").disabled = true; let n = 0;
+  for (const nomor of exLast) { try { await db.collection("member").doc(nomor).set({ diIseller: null }, { merge: true }); n++; } catch {} }
+  exLast = []; $("exUndo").hidden = true; $("exUndo").disabled = false;
+  $("exMsg").textContent = `Tanda dibatalkan untuk ${n} member. Mereka akan ikut lagi di ekspor berikutnya.`;
+};
+/* batalkan tanda iSeller satu member: ketuk label ✓ iSeller di daftar member */
+$("memberList").addEventListener("click", async e => {
+  const t = e.target.closest(".tag.in[data-n]"); if (!t || !db) return;
+  if (!t.classList.contains("ask")) { t.classList.add("ask"); t.textContent = "Batalkan ✓?"; setTimeout(() => { t.classList.remove("ask"); t.textContent = "✓ iSeller"; }, 4000); return; }
+  try { await db.collection("member").doc(t.dataset.n).set({ diIseller: null }, { merge: true }); } catch {}
+});
 
 /* ---------- pencarian ---------- */
 $("qSend").oninput = () => renderSend();
@@ -613,6 +641,7 @@ installBtns().forEach(b => b.onclick = async () => {
   installEvt = null; installBtns().forEach(x => x.hidden = true);
 });
 
+$("nLahir").max = pid(today());
 showTab();
 renderSettings();
 renderAll();
