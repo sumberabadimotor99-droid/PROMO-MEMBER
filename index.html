@@ -368,6 +368,7 @@ function renderExport(){
     : baru ? `${baru} member belum masuk iSeller. Unduh CSV-nya, lalu impor di iSeller (Pelanggan → Impor).`
     : "Semua member sudah masuk iSeller. Tidak ada yang perlu diimpor.";
   $("exNew").disabled = !baru;
+  if (members.length) tampilTanya();
 }
 
 function renderRiwayat(){
@@ -631,7 +632,15 @@ $("csv").onchange = async e => {
   let ok = 0, dup = 0, bad = 0, tandai = 0;
   $("addMsg").textContent = "Mengimpor…";
   for (const r of rows.slice(1)) {
-    if (gi >= 0 && !/member/i.test(r[gi] || "")) continue;
+    const grupMember = gi < 0 || /member/i.test(r[gi] || "");
+    if (!grupMember) {
+      /* bukan grup Member (mis. hasil impor dari halaman ini yang tanpa grup): jangan ditambah, tapi kalau nomornya sudah ada di sini, tandai sudah di iSeller */
+      const n = normPhone(r[pi]), m = members.find(x => x.nomor === n);
+      if (m && !m.diIseller) {
+        try { await db.collection("member").doc(n).set({ diIseller: Date.now() }, { merge: true }); m.diIseller = Date.now(); tandai++; dup++; } catch { bad++; }
+      }
+      continue;
+    }
     const nama = [r[ni], li >= 0 && fi >= 0 ? r[li] : ""].filter(x => x && x.trim()).join(" ");
     const join = ji >= 0 && parseDmy(r[ji]) ? r[ji].trim() : "";
     const lahir = bi >= 0 ? isoLahir(r[bi]) : "";
@@ -663,7 +672,17 @@ function isRow(m){
   const v = { "Id": `member-${hp(m.nomor)}`, "First Name": first, "Last Name": last, "Birthday": m.tglLahir || "", "Phone": hp(m.nomor), "Country code": "ID", "tags": "vip;" };
   return IS_HEAD.map(h => csvCell(v[h] ?? "")).join(",");
 }
+const EX_KEY = "promoMember.exPending";
 let exPending = [];
+function simpanPending(){ try { exPending.length ? localStorage.setItem(EX_KEY, JSON.stringify(exPending)) : localStorage.removeItem(EX_KEY); } catch {} }
+function tampilTanya(){
+  const sisa = exPending.filter(n => { const m = members.find(x => x.nomor === n); return m && !m.diIseller; });
+  if (sisa.length !== exPending.length) { exPending = sisa; simpanPending(); }
+  if (!exPending.length) { $("exAsk").hidden = true; return; }
+  $("exAskText").textContent = `Ada ${exPending.length} member di file ekspor terakhir yang belum ditandai. Kalau sudah berhasil diimpor di iSeller, tandai sekarang supaya tercentang dan tidak ikut lagi di ekspor berikutnya.`;
+  $("exAsk").hidden = false;
+}
+try { exPending = JSON.parse(localStorage.getItem(EX_KEY) || "[]"); } catch { exPending = []; }
 function unduh(list, nama){
   const text = IS_HEAD.join(",") + "\n" + list.map(isRow).join("\n") + "\n";
   const a = document.createElement("a");
@@ -675,14 +694,13 @@ function mulaiEkspor(list, label){
   if (!list.length) return;
   const t = new Date();
   unduh(list, `member-iseller-${label}-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
-  exPending = list.filter(m => !m.diIseller).map(m => m.nomor);
+  exPending = [...new Set([...exPending, ...list.filter(m => !m.diIseller).map(m => m.nomor)])]; simpanPending();
   $("exMsg").textContent = `File berisi ${list.length} member sudah diunduh.`;
-  if (exPending.length) { $("exAskText").textContent = `Setelah berhasil di-import di iSeller, tandai ${exPending.length} member ini sebagai sudah masuk supaya tidak ikut lagi di ekspor berikutnya.`; $("exAsk").hidden = false; }
-  else $("exAsk").hidden = true;
+  tampilTanya();
 }
 $("exNew").onclick = () => mulaiEkspor(members.filter(m => !m.diIseller), "baru");
 $("exAll").onclick = () => mulaiEkspor(members, "semua");
-$("exCancel").onclick = () => { exPending = []; $("exAsk").hidden = true; $("exMsg").textContent = "Tidak ditandai. Member itu tetap ikut di ekspor berikutnya."; };
+$("exCancel").onclick = () => { exPending = []; simpanPending(); $("exAsk").hidden = true; $("exMsg").textContent = "Tidak ditandai. Member itu tetap ikut di ekspor berikutnya."; };
 $("exMark").onclick = async () => {
   if (!db || !exPending.length) return;
   $("exMark").disabled = true; let n = 0;
@@ -690,7 +708,7 @@ $("exMark").onclick = async () => {
   for (const nomor of exPending) {
     try { await db.collection("member").doc(nomor).set({ diIseller: now }, { merge: true }); n++; } catch {}
   }
-  exLast = exPending; exPending = []; $("exAsk").hidden = true; $("exMark").disabled = false;
+  exLast = exPending; exPending = []; simpanPending(); $("exAsk").hidden = true; $("exMark").disabled = false;
   $("exMsg").textContent = `✓ ${n} member ditandai sudah masuk iSeller.`;
   $("exUndo").hidden = false;
 };
