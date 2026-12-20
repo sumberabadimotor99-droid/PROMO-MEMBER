@@ -158,30 +158,22 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
       <button class="primary" type="submit">Tambah</button>
     </form>
     <p class="muted" id="addMsg"></p>
-    <div class="row"><label class="btn" style="font-size:16px">Impor CSV dari iSeller<input type="file" id="csv" accept=".csv,.txt" hidden></label></div>
-    <p class="muted">Ekspor daftar pelanggan dari iSeller. Hanya grup "Member" yang diambil; nomor yang sudah ada tidak dobel. Member dari file ini otomatis ditandai "sudah di iSeller".</p>
 
-    <h2>Masukkan ke iSeller</h2>
+    <h2>Sinkron dengan iSeller</h2>
     <div class="box">
-      <p id="exInfo">Menghitung…</p>
-      <p><b>Langkah 1.</b> Di iSeller, ekspor data pelanggan <b>hari ini</b> (Pelanggan → ⋮ → Ekspor), lalu pilih filenya di sini. Nomor yang sudah ada di iSeller otomatis dilewati supaya tidak dobel.</p>
-      <div class="row"><label class="btn primary" style="font-size:16px">Pilih file pelanggan iSeller<input type="file" id="exCek" accept=".csv,.txt" hidden></label></div>
-      <p class="muted" id="exCekInfo" style="margin:8px 0 0"></p>
-      <div id="exStep2" hidden style="margin-top:14px">
-        <p id="exStep2Text"><b>Langkah 2.</b></p>
-        <ul class="list" id="exList"></ul>
-        <div class="row" style="margin-top:10px">
-          <button class="primary" id="exNew" type="button">Unduh CSV untuk iSeller</button>
-          <button id="exAllToggle" type="button">Pilih semua</button>
-        </div>
-      </div>
-      <div id="exAsk" hidden style="margin-top:12px">
-        <p id="exAskText"></p>
-        <div class="row"><button class="primary" id="exMark" type="button">✓ Sudah masuk iSeller</button><button id="exCancel" type="button">Belum</button></div>
+      <ol style="margin:0 0 12px;padding-left:20px;display:grid;gap:4px">
+        <li>Di iSeller: <b>Pelanggan → ⋮ → Ekspor</b> (semua pelanggan, tanpa filter).</li>
+        <li>Tekan tombol di bawah, pilih file dari iSeller itu.</li>
+        <li>Member dari iSeller otomatis masuk ke sini. Kalau ada member baru yang belum di iSeller, unduh filenya lalu di iSeller: <b>Pelanggan → Impor</b>. Selesai.</li>
+      </ol>
+      <label class="btn primary" style="font-size:16px;width:100%">📂 Pilih file pelanggan iSeller<input type="file" id="exCek" accept=".csv,.txt" hidden></label>
+      <div id="exHasil" hidden style="margin-top:12px">
+        <p id="exHasilText" style="margin:0 0 6px"></p>
+        <p class="muted" id="exNames" style="margin:0 0 10px"></p>
+        <button class="primary" id="exNew" type="button" style="width:100%">⬇️ Unduh file untuk iSeller</button>
       </div>
       <p class="muted" id="exMsg" style="margin:8px 0 0"></p>
-      <button id="exUndo" type="button" hidden style="margin-top:8px">Batalkan tanda barusan</button>
-      <p class="muted" style="margin:10px 0 0">Di iSeller: Pelanggan → Impor → pilih file ini. Tag "vip" ikut terisi; grup pelanggan "Member" diatur di iSeller. Salah tandai satu member? Ketuk label <b>✓ iSeller</b>-nya dua kali.</p>
+      <p class="muted" id="exInfo" style="margin:8px 0 0"></p>
     </div>
 
     <h2 id="memberTitle">Daftar member</h2>
@@ -286,7 +278,7 @@ function cocok(m, q){
   const dg = q.replace(/\D/g, "");
   return dg.length >= 3 && (m.nomor.includes(dg) || hp(m.nomor).includes(dg));
 }
-const isTag = m => m.diIseller ? `<span class="tag in" data-n="${esc(m.nomor)}" role="button" tabindex="0" style="cursor:pointer" title="Ketuk 2x untuk membatalkan">✓ iSeller</span>` : `<span class="tag out">belum iSeller</span>`;
+const isTag = m => m.diIseller ? `<span class="tag in">✓ iSeller</span>` : `<span class="tag out">belum iSeller</span>`;
 
 function promos(){
   const t = today(), out = [];
@@ -369,31 +361,19 @@ function renderMembers(){
   renderExport(); renderRiwayat(); renderUltah();
 }
 
-/* anti dobel: daftar nomor dari file pelanggan iSeller terbaru (hanya di HP ini, sampai halaman dimuat ulang) */
-let isPhones = null, isCekNama = "", exPilih = new Set(), exPilihAwal = true;
+/* anti dobel: nomor dari file pelanggan iSeller yang terakhir dipilih (di HP ini sampai halaman dimuat ulang) */
+let isPhones = null;
 const exKandidat = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : [];
 function renderExport(){
-  const baru = members.filter(m => !m.diIseller).length;
-  $("exInfo").textContent = !members.length ? "Belum ada member."
-    : baru ? `${baru} member belum tercentang iSeller.` : "Semua member sudah tercentang iSeller.";
-  if (!isPhones) { $("exStep2").hidden = true; }
-  else {
-    const k = exKandidat();
-    if (exPilihAwal) { exPilih = new Set(k.map(m => m.nomor)); exPilihAwal = false; }
-    for (const n of [...exPilih]) if (!k.some(m => m.nomor === n)) exPilih.delete(n);
-    $("exStep2").hidden = false;
-    $("exStep2Text").innerHTML = k.length
-      ? `<b>Langkah 2.</b> ${k.length} member <b>belum ada</b> di file iSeller. Hilangkan centang kalau ada yang tidak mau dimasukkan, lalu unduh.`
-      : `<b>Langkah 2.</b> Semua member sudah ada di iSeller. Tidak ada yang perlu diimpor. 🎉`;
-    $("exList").innerHTML = k.map(m => `<li><label style="display:flex;gap:10px;align-items:center;flex:1;font-weight:400;font-size:16px;cursor:pointer">
-      <input type="checkbox" data-pilih="${esc(m.nomor)}" ${exPilih.has(m.nomor) ? "checked" : ""} style="width:20px;height:20px;min-height:0">
-      <span class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}${m.diIseller ? " · tercatat sudah, tapi tidak ada di file iSeller" : ""}</span></span></label></li>`).join("");
-    $("exNew").disabled = !exPilih.size;
-    $("exNew").textContent = `Unduh CSV untuk iSeller (${exPilih.size})`;
-    $("exAllToggle").hidden = !k.length;
-    $("exAllToggle").textContent = exPilih.size === k.length ? "Hapus semua centang" : "Pilih semua";
-  }
-  if (members.length) tampilTanya();
+  const belum = members.filter(m => !m.diIseller).length;
+  $("exInfo").textContent = !members.length ? "" : belum ? `${belum} member belum ✓ iSeller.` : "Semua member sudah ✓ iSeller.";
+  if (!isPhones) { $("exHasil").hidden = true; return; }
+  const k = exKandidat();
+  $("exHasil").hidden = false;
+  $("exHasilText").innerHTML = k.length ? `<b>${k.length} member baru</b> belum ada di iSeller:` : `<b>Semua member sudah ada di iSeller.</b> Tidak ada yang perlu diimpor. 🎉`;
+  $("exNames").textContent = k.map(m => m.nama).join(", ");
+  $("exNew").hidden = !k.length;
+  $("exNew").textContent = `⬇️ Unduh file untuk iSeller (${k.length} member)`;
 }
 
 function renderRiwayat(){
@@ -643,19 +623,17 @@ function parseCSV(text){
   return rows.filter(r => r.some(x => x.trim()));
 }
 
-$("csv").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f || !db) return;
-  const rows = parseCSV((await f.text()).replace(/^\uFEFF/, ""));
+async function imporDariIseller(rows){
+  if (!db) return "";
   const head = (rows[0] || []).map(h => h.toLowerCase().trim());
   const fi = head.indexOf("first name"), li = head.indexOf("last name");
   const gi = head.findIndex(h => h.includes("group"));
   const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
   const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
-  if (ni < 0 || pi < 0) { $("addMsg").textContent = "Kolom nama atau nomor HP tidak ditemukan di file ini."; return; }
+  if (ni < 0 || pi < 0) return "";
   const ji = head.findIndex(h => /join/.test(h));
   const bi = head.findIndex(h => /(birthday|lahir)/.test(h));
   let ok = 0, dup = 0, bad = 0, tandai = 0;
-  $("addMsg").textContent = "Mengimpor…";
   for (const r of rows.slice(1)) {
     const grupMember = gi < 0 || /member/i.test(r[gi] || "");
     if (!grupMember) {
@@ -684,9 +662,8 @@ $("csv").onchange = async e => {
       } else bad++;
     } catch { bad++; }
   }
-  $("addMsg").textContent = `Impor selesai: ${ok} member baru, ${dup} sudah ada${tandai ? ` (${tandai} ditandai sudah di iSeller)` : ""}, ${bad} dilewati.`;
-  renderMembers();
-};
+  return ok ? `${ok} member dari iSeller ditambahkan ke sini. ` : "";
+}
 
 /* ---------- ekspor ke iSeller ---------- */
 /* format sesuai template Impor Pelanggan iSeller */
@@ -697,17 +674,6 @@ function isRow(m){
   const v = { "Id": `member-${hp(m.nomor)}`, "First Name": first, "Last Name": last, "Birthday": m.tglLahir || "", "Phone": hp(m.nomor), "Country code": "ID", "tags": "vip;" };
   return IS_HEAD.map(h => csvCell(v[h] ?? "")).join(",");
 }
-const EX_KEY = "promoMember.exPending";
-let exPending = [];
-function simpanPending(){ try { exPending.length ? localStorage.setItem(EX_KEY, JSON.stringify(exPending)) : localStorage.removeItem(EX_KEY); } catch {} }
-function tampilTanya(){
-  const sisa = exPending.filter(n => { const m = members.find(x => x.nomor === n); return m && !m.diIseller; });
-  if (sisa.length !== exPending.length) { exPending = sisa; simpanPending(); }
-  if (!exPending.length) { $("exAsk").hidden = true; return; }
-  $("exAskText").textContent = `Ada ${exPending.length} member di file ekspor terakhir yang belum ditandai. Kalau sudah berhasil diimpor di iSeller, tandai sekarang supaya tercentang dan tidak ikut lagi di ekspor berikutnya.`;
-  $("exAsk").hidden = false;
-}
-try { exPending = JSON.parse(localStorage.getItem(EX_KEY) || "[]"); } catch { exPending = []; }
 function unduh(list, nama){
   const text = IS_HEAD.join(",") + "\n" + list.map(isRow).join("\n") + "\n";
   const a = document.createElement("a");
@@ -715,75 +681,45 @@ function unduh(list, nama){
   a.download = nama; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function mulaiEkspor(list, label){
-  if (!list.length) return;
-  const t = new Date();
-  unduh(list, `member-iseller-${label}-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
-  exPending = [...new Set([...exPending, ...list.map(m => m.nomor)])]; simpanPending();
-  $("exMsg").textContent = `File berisi ${list.length} member sudah diunduh.`;
-  tampilTanya();
-}
+try { localStorage.removeItem("promoMember.exPending"); } catch {}
 $("exCek").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   const rows = parseCSV((await f.text()).replace(/^\uFEFF/, ""));
   const head = (rows[0] || []).map(h => h.toLowerCase().trim());
   const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
-  if (pi < 0) { $("exCekInfo").textContent = "Kolom nomor telepon tidak ditemukan. Pastikan ini file ekspor pelanggan dari iSeller."; return; }
-  isPhones = new Set(rows.slice(1).map(r => normPhone(r[pi])).filter(Boolean));
-  isCekNama = f.name; exPilihAwal = true;
-  /* nomor yang ada di file iSeller = pasti sudah di iSeller: langsung dicentang */
-  let tandai = 0;
-  if (db) for (const m of members) if (isPhones.has(m.nomor) && !m.diIseller) {
-    try { await db.collection("member").doc(m.nomor).set({ diIseller: Date.now() }, { merge: true }); m.diIseller = Date.now(); tandai++; } catch {}
+  $("exMsg").textContent = "Memproses…";
+  if (pi < 0) { isPhones = null; renderExport(); $("exMsg").textContent = "❌ Ini bukan file pelanggan iSeller (kolom nomor telepon tidak ada). Coba ekspor ulang dari iSeller."; return; }
+  const set = new Set(rows.slice(1).map(r => normPhone(r[pi])).filter(Boolean));
+  /* pengaman: kalau banyak member yang sudah ✓ iSeller tidak ada di file, berarti file belum lengkap (mungkin pakai filter) */
+  const hilang = members.filter(m => m.diIseller && !set.has(m.nomor));
+  const ticked = members.filter(m => m.diIseller).length;
+  if (hilang.length > 3 && hilang.length > ticked * 0.3) {
+    isPhones = null; renderExport();
+    $("exMsg").textContent = `⚠️ File ini sepertinya belum lengkap: ${hilang.length} member yang sudah ada di iSeller tidak ada di file. Di iSeller hapus semua filter dulu, lalu ekspor ulang semua pelanggan.`;
+    return;
   }
-  $("exCekInfo").textContent = `✓ File "${f.name}": ${isPhones.size} nomor pelanggan iSeller dibaca${tandai ? `, ${tandai} member dicentang sudah di iSeller` : ""}.`;
+  isPhones = set;
+  const masuk = await imporDariIseller(rows);
+  /* centang menyesuaikan isi iSeller */
+  if (db) for (const m of members) {
+    const ada = set.has(m.nomor);
+    if (ada && !m.diIseller) { try { await db.collection("member").doc(m.nomor).set({ diIseller: Date.now() }, { merge: true }); m.diIseller = Date.now(); } catch {} }
+    else if (!ada && m.diIseller) { try { await db.collection("member").doc(m.nomor).set({ diIseller: null }, { merge: true }); m.diIseller = null; } catch {} }
+  }
+  $("exMsg").textContent = `✓ ${set.size} pelanggan iSeller dicek. ${masuk}`;
   renderMembers();
 };
-$("exList").addEventListener("change", e => {
-  const c = e.target.closest("input[data-pilih]"); if (!c) return;
-  c.checked ? exPilih.add(c.dataset.pilih) : exPilih.delete(c.dataset.pilih);
-  renderExport();
-});
-$("exAllToggle").onclick = () => {
-  const k = exKandidat();
-  exPilih = exPilih.size === k.length ? new Set() : new Set(k.map(m => m.nomor));
-  renderExport();
-};
-$("exNew").onclick = () => {
-  if (!isPhones) return;
-  const list = exKandidat().filter(m => exPilih.has(m.nomor) && !isPhones.has(m.nomor));
-  if (!list.length) return;
-  mulaiEkspor(list, "baru");
-  /* yang baru diunduh dianggap akan masuk iSeller: jangan ditawarkan lagi di file yang sama */
-  list.forEach(m => isPhones.add(m.nomor)); exPilihAwal = true;
-  renderExport();
-};
-$("exCancel").onclick = () => { exPending = []; simpanPending(); $("exAsk").hidden = true; $("exMsg").textContent = "Tidak ditandai. Member itu tetap ikut di ekspor berikutnya."; };
-$("exMark").onclick = async () => {
-  if (!db || !exPending.length) return;
-  $("exMark").disabled = true; let n = 0;
+$("exNew").onclick = async () => {
+  const list = exKandidat(); if (!list.length) return;
+  const t = new Date();
+  unduh(list, `member-baru-untuk-iseller-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
+  /* langsung dicentang; kalau impor di iSeller gagal, centangnya hilang lagi saat file iSeller berikutnya dicek */
   const now = Date.now();
-  for (const nomor of exPending) {
-    try { await db.collection("member").doc(nomor).set({ diIseller: now }, { merge: true }); n++; } catch {}
-  }
-  exLast = exPending; exPending = []; simpanPending(); $("exAsk").hidden = true; $("exMark").disabled = false;
-  $("exMsg").textContent = `✓ ${n} member ditandai sudah masuk iSeller.`;
-  $("exUndo").hidden = false;
+  isPhones = null; /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
+  for (const m of list) { try { await db.collection("member").doc(m.nomor).set({ diIseller: now }, { merge: true }); m.diIseller = now; } catch {} }
+  $("exMsg").textContent = `✓ File berisi ${list.length} member sudah diunduh. Sekarang impor di iSeller: Pelanggan → Impor.`;
+  renderMembers();
 };
-let exLast = [];
-$("exUndo").onclick = async () => {
-  if (!db || !exLast.length) return;
-  $("exUndo").disabled = true; let n = 0;
-  for (const nomor of exLast) { try { await db.collection("member").doc(nomor).set({ diIseller: null }, { merge: true }); n++; } catch {} }
-  exLast = []; $("exUndo").hidden = true; $("exUndo").disabled = false;
-  $("exMsg").textContent = `Tanda dibatalkan untuk ${n} member. Mereka akan ikut lagi di ekspor berikutnya.`;
-};
-/* batalkan tanda iSeller satu member: ketuk label ✓ iSeller di daftar member */
-$("memberList").addEventListener("click", async e => {
-  const t = e.target.closest(".tag.in[data-n]"); if (!t || !db) return;
-  if (!t.classList.contains("ask")) { t.classList.add("ask"); t.textContent = "Batalkan ✓?"; setTimeout(() => { t.classList.remove("ask"); t.textContent = "✓ iSeller"; }, 4000); return; }
-  try { await db.collection("member").doc(t.dataset.n).set({ diIseller: null }, { merge: true }); } catch {}
-});
 
 /* ---------- pencarian ---------- */
 $("qSend").oninput = () => renderSend();
