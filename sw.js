@@ -1,6 +1,6 @@
 // Service worker Promo Member: halaman selalu diambil terbaru dari internet,
 // salinan tersimpan hanya dipakai kalau sedang offline. Data member tetap lewat Firebase.
-const CACHE = "promo-member-v9";
+const CACHE = "promo-member-v10";
 const SHELL = ["./", "index.html", "firebase-config.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", e => {

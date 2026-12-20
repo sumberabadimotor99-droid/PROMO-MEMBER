@@ -170,6 +170,7 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
       <div id="exHasil" hidden style="margin-top:12px">
         <p id="exHasilText" style="margin:0 0 6px"></p>
         <p class="muted" id="exNames" style="margin:0 0 10px"></p>
+        <div id="exMirip" hidden class="box" style="margin:0 0 10px;background:var(--bg);border:1px solid var(--red)"></div>
         <button class="primary" id="exNew" type="button" style="width:100%">⬇️ Unduh file untuk iSeller</button>
       </div>
       <p class="muted" id="exMsg" style="margin:8px 0 0"></p>
@@ -362,8 +363,18 @@ function renderMembers(){
 }
 
 /* anti dobel: nomor dari file pelanggan iSeller yang terakhir dipilih (di HP ini sampai halaman dimuat ulang) */
-let isPhones = null;
-const exKandidat = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : [];
+let isPhones = null, isNama = null;
+const normNama = x => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
+/* nomor beda tapi nama sama dengan pelanggan iSeller: kemungkinan orang yang sama, jangan diekspor (nanti dobel) */
+function cariMirip(m){
+  if (!isNama) return null;
+  const a = normNama(m.nama); if (!a) return null;
+  for (const [k, ph] of isNama) if (a === k || a.startsWith(k + " ") || k.startsWith(a + " ")) return ph;
+  return null;
+}
+const belumAda = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : [];
+const exKandidat = () => belumAda().filter(m => !cariMirip(m));
+const exMirip = () => belumAda().filter(m => cariMirip(m));
 function renderExport(){
   const belum = members.filter(m => !m.diIseller).length;
   $("exInfo").textContent = !members.length ? "" : belum ? `${belum} member belum ✓ iSeller.` : "Semua member sudah ✓ iSeller.";
@@ -374,6 +385,11 @@ function renderExport(){
   $("exNames").textContent = k.map(m => m.nama).join(", ");
   $("exNew").hidden = !k.length;
   $("exNew").textContent = `⬇️ Unduh file untuk iSeller (${k.length} member)`;
+  const mir = exMirip();
+  $("exMirip").hidden = !mir.length;
+  $("exMirip").innerHTML = mir.length ? `<p style="margin:0 0 6px"><b>⚠️ ${mir.length} member tidak ikut file</b>: namanya sama dengan pelanggan iSeller tapi nomornya beda. Kemungkinan orang yang sama.</p>`
+    + mir.map(m => `<p style="margin:0 0 4px">• <b>${esc(m.nama)}</b>: di sini ${esc(hp(m.nomor))}, di iSeller ${esc(hp(cariMirip(m)))}</p>`).join("")
+    + `<p class="muted" style="margin:6px 0 0">Kalau benar orang yang sama, perbarui nomornya di salah satu sisi (hapus di sini lalu tambah dengan nomor yang benar). Kalau orang berbeda, tambahkan manual di iSeller.</p>` : "";
 }
 
 function renderRiwayat(){
@@ -694,11 +710,18 @@ $("exCek").onchange = async e => {
   const hilang = members.filter(m => m.diIseller && !set.has(m.nomor));
   const ticked = members.filter(m => m.diIseller).length;
   if (hilang.length > 3 && hilang.length > ticked * 0.3) {
-    isPhones = null; renderExport();
+    isPhones = null; isNama = null; renderExport();
     $("exMsg").textContent = `⚠️ File ini sepertinya belum lengkap: ${hilang.length} member yang sudah ada di iSeller tidak ada di file. Di iSeller hapus semua filter dulu, lalu ekspor ulang semua pelanggan.`;
     return;
   }
   isPhones = set;
+  const fi = head.indexOf("first name"), li = head.indexOf("last name");
+  const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
+  isNama = new Map();
+  if (ni >= 0) for (const r of rows.slice(1)) {
+    const k = normNama([r[ni], li >= 0 && fi >= 0 ? r[li] : ""].filter(x => x && x.trim()).join(" ")), ph = normPhone(r[pi]);
+    if (k && ph && !isNama.has(k)) isNama.set(k, ph);
+  }
   const masuk = await imporDariIseller(rows);
   /* centang menyesuaikan isi iSeller */
   if (db) for (const m of members) {
@@ -706,7 +729,8 @@ $("exCek").onchange = async e => {
     if (ada && !m.diIseller) { try { await db.collection("member").doc(m.nomor).set({ diIseller: Date.now() }, { merge: true }); m.diIseller = Date.now(); } catch {} }
     else if (!ada && m.diIseller) { try { await db.collection("member").doc(m.nomor).set({ diIseller: null }, { merge: true }); m.diIseller = null; } catch {} }
   }
-  $("exMsg").textContent = `✓ ${set.size} pelanggan iSeller dicek. ${masuk}`;
+  const sudahAda = members.filter(m => set.has(m.nomor)).length;
+  $("exMsg").textContent = `✓ ${set.size} pelanggan iSeller dicek. iSeller → sini: ${masuk || "tidak ada member baru. "}${sudahAda} member sudah cocok. Sini → iSeller: lihat di bawah.`;
   renderMembers();
 };
 $("exNew").onclick = async () => {
@@ -715,7 +739,7 @@ $("exNew").onclick = async () => {
   unduh(list, `member-baru-untuk-iseller-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
   /* langsung dicentang; kalau impor di iSeller gagal, centangnya hilang lagi saat file iSeller berikutnya dicek */
   const now = Date.now();
-  isPhones = null; /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
+  isPhones = null; isNama = null; /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
   for (const m of list) { try { await db.collection("member").doc(m.nomor).set({ diIseller: now }, { merge: true }); m.diIseller = now; } catch {} }
   $("exMsg").textContent = `✓ File berisi ${list.length} member sudah diunduh. Sekarang impor di iSeller: Pelanggan → Impor.`;
   renderMembers();
