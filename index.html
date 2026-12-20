@@ -164,9 +164,16 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     <h2>Masukkan ke iSeller</h2>
     <div class="box">
       <p id="exInfo">Menghitung…</p>
-      <div class="row">
-        <button class="primary" id="exNew" type="button">Unduh CSV member baru</button>
-        <button id="exAll" type="button">Unduh semua member</button>
+      <p><b>Langkah 1.</b> Di iSeller, ekspor data pelanggan <b>hari ini</b> (Pelanggan → ⋮ → Ekspor), lalu pilih filenya di sini. Nomor yang sudah ada di iSeller otomatis dilewati supaya tidak dobel.</p>
+      <div class="row"><label class="btn primary" style="font-size:16px">Pilih file pelanggan iSeller<input type="file" id="exCek" accept=".csv,.txt" hidden></label></div>
+      <p class="muted" id="exCekInfo" style="margin:8px 0 0"></p>
+      <div id="exStep2" hidden style="margin-top:14px">
+        <p id="exStep2Text"><b>Langkah 2.</b></p>
+        <ul class="list" id="exList"></ul>
+        <div class="row" style="margin-top:10px">
+          <button class="primary" id="exNew" type="button">Unduh CSV untuk iSeller</button>
+          <button id="exAllToggle" type="button">Pilih semua</button>
+        </div>
       </div>
       <div id="exAsk" hidden style="margin-top:12px">
         <p id="exAskText"></p>
@@ -362,12 +369,30 @@ function renderMembers(){
   renderExport(); renderRiwayat(); renderUltah();
 }
 
+/* anti dobel: daftar nomor dari file pelanggan iSeller terbaru (hanya di HP ini, sampai halaman dimuat ulang) */
+let isPhones = null, isCekNama = "", exPilih = new Set(), exPilihAwal = true;
+const exKandidat = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : [];
 function renderExport(){
   const baru = members.filter(m => !m.diIseller).length;
   $("exInfo").textContent = !members.length ? "Belum ada member."
-    : baru ? `${baru} member belum masuk iSeller. Unduh CSV-nya, lalu impor di iSeller (Pelanggan → Impor).`
-    : "Semua member sudah masuk iSeller. Tidak ada yang perlu diimpor.";
-  $("exNew").disabled = !baru;
+    : baru ? `${baru} member belum tercentang iSeller.` : "Semua member sudah tercentang iSeller.";
+  if (!isPhones) { $("exStep2").hidden = true; }
+  else {
+    const k = exKandidat();
+    if (exPilihAwal) { exPilih = new Set(k.map(m => m.nomor)); exPilihAwal = false; }
+    for (const n of [...exPilih]) if (!k.some(m => m.nomor === n)) exPilih.delete(n);
+    $("exStep2").hidden = false;
+    $("exStep2Text").innerHTML = k.length
+      ? `<b>Langkah 2.</b> ${k.length} member <b>belum ada</b> di file iSeller. Hilangkan centang kalau ada yang tidak mau dimasukkan, lalu unduh.`
+      : `<b>Langkah 2.</b> Semua member sudah ada di iSeller. Tidak ada yang perlu diimpor. 🎉`;
+    $("exList").innerHTML = k.map(m => `<li><label style="display:flex;gap:10px;align-items:center;flex:1;font-weight:400;font-size:16px;cursor:pointer">
+      <input type="checkbox" data-pilih="${esc(m.nomor)}" ${exPilih.has(m.nomor) ? "checked" : ""} style="width:20px;height:20px;min-height:0">
+      <span class="who"><b>${esc(m.nama)}</b><span>${esc(hp(m.nomor))}${m.diIseller ? " · tercatat sudah, tapi tidak ada di file iSeller" : ""}</span></span></label></li>`).join("");
+    $("exNew").disabled = !exPilih.size;
+    $("exNew").textContent = `Unduh CSV untuk iSeller (${exPilih.size})`;
+    $("exAllToggle").hidden = !k.length;
+    $("exAllToggle").textContent = exPilih.size === k.length ? "Hapus semua centang" : "Pilih semua";
+  }
   if (members.length) tampilTanya();
 }
 
@@ -694,12 +719,45 @@ function mulaiEkspor(list, label){
   if (!list.length) return;
   const t = new Date();
   unduh(list, `member-iseller-${label}-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
-  exPending = [...new Set([...exPending, ...list.filter(m => !m.diIseller).map(m => m.nomor)])]; simpanPending();
+  exPending = [...new Set([...exPending, ...list.map(m => m.nomor)])]; simpanPending();
   $("exMsg").textContent = `File berisi ${list.length} member sudah diunduh.`;
   tampilTanya();
 }
-$("exNew").onclick = () => mulaiEkspor(members.filter(m => !m.diIseller), "baru");
-$("exAll").onclick = () => mulaiEkspor(members, "semua");
+$("exCek").onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+  const rows = parseCSV((await f.text()).replace(/^\uFEFF/, ""));
+  const head = (rows[0] || []).map(h => h.toLowerCase().trim());
+  const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
+  if (pi < 0) { $("exCekInfo").textContent = "Kolom nomor telepon tidak ditemukan. Pastikan ini file ekspor pelanggan dari iSeller."; return; }
+  isPhones = new Set(rows.slice(1).map(r => normPhone(r[pi])).filter(Boolean));
+  isCekNama = f.name; exPilihAwal = true;
+  /* nomor yang ada di file iSeller = pasti sudah di iSeller: langsung dicentang */
+  let tandai = 0;
+  if (db) for (const m of members) if (isPhones.has(m.nomor) && !m.diIseller) {
+    try { await db.collection("member").doc(m.nomor).set({ diIseller: Date.now() }, { merge: true }); m.diIseller = Date.now(); tandai++; } catch {}
+  }
+  $("exCekInfo").textContent = `✓ File "${f.name}": ${isPhones.size} nomor pelanggan iSeller dibaca${tandai ? `, ${tandai} member dicentang sudah di iSeller` : ""}.`;
+  renderMembers();
+};
+$("exList").addEventListener("change", e => {
+  const c = e.target.closest("input[data-pilih]"); if (!c) return;
+  c.checked ? exPilih.add(c.dataset.pilih) : exPilih.delete(c.dataset.pilih);
+  renderExport();
+});
+$("exAllToggle").onclick = () => {
+  const k = exKandidat();
+  exPilih = exPilih.size === k.length ? new Set() : new Set(k.map(m => m.nomor));
+  renderExport();
+};
+$("exNew").onclick = () => {
+  if (!isPhones) return;
+  const list = exKandidat().filter(m => exPilih.has(m.nomor) && !isPhones.has(m.nomor));
+  if (!list.length) return;
+  mulaiEkspor(list, "baru");
+  /* yang baru diunduh dianggap akan masuk iSeller: jangan ditawarkan lagi di file yang sama */
+  list.forEach(m => isPhones.add(m.nomor)); exPilihAwal = true;
+  renderExport();
+};
 $("exCancel").onclick = () => { exPending = []; simpanPending(); $("exAsk").hidden = true; $("exMsg").textContent = "Tidak ditandai. Member itu tetap ikut di ekspor berikutnya."; };
 $("exMark").onclick = async () => {
   if (!db || !exPending.length) return;
