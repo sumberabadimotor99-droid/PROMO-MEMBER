@@ -79,6 +79,7 @@ label{display:grid;gap:6px;font-weight:600;font-size:14px}
 .userbar{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:24px}
 .userbar button{min-height:36px;padding:6px 12px;font-size:14px}
 .search{width:100%;margin:4px 0 8px}
+#mFilter button{flex:1;min-width:0;padding:10px 6px;font-size:14px}
 .tag{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;margin-left:6px;vertical-align:1px;white-space:nowrap}
 .tag.in{background:var(--okbg);color:var(--ok)}
 .tag.out{background:var(--soft);color:var(--muted)}
@@ -159,25 +160,39 @@ table.rek tr.day td{background:var(--soft);font-weight:700;border-bottom:0}
     </form>
     <p class="muted" id="addMsg"></p>
 
-    <h2>Sinkron dengan iSeller</h2>
+    <h2>iSeller</h2>
     <div class="box">
-      <ol style="margin:0 0 12px;padding-left:20px;display:grid;gap:4px">
-        <li>Di iSeller: <b>Pelanggan → ⋮ → Ekspor</b> (semua pelanggan, tanpa filter).</li>
-        <li>Tekan tombol di bawah, pilih file dari iSeller itu.</li>
-        <li>Member dari iSeller otomatis masuk ke sini. Kalau ada member baru yang belum di iSeller, unduh filenya lalu di iSeller: <b>Pelanggan → Impor</b>. Selesai.</li>
-      </ol>
-      <label class="btn primary" style="font-size:16px;width:100%">📂 Pilih file pelanggan iSeller<input type="file" id="exCek" accept=".csv,.txt" hidden></label>
+      <div class="stats" id="isStats" style="margin-top:0"></div>
+      <p class="muted" style="margin:8px 0 12px">Dua tombol di bawah sama-sama minta <b>file pelanggan iSeller terbaru</b> supaya tidak dobel. Ambil dulu di iSeller: <b>Pelanggan → ⋮ → Ekspor</b> (semua pelanggan, tanpa filter).</p>
+
+      <div style="padding:12px 0;border-top:1px solid var(--line)">
+        <b>① iSeller → Promo Member</b>
+        <p class="muted" style="margin:2px 0 8px">Member yang daftar di iSeller dimasukkan ke sini. Yang sudah ada tidak dobel.</p>
+        <label class="btn" style="font-size:16px;width:100%">📥 Ambil member dari iSeller<input type="file" id="exCek" accept=".csv,.txt" hidden></label>
+      </div>
+
+      <div style="padding:12px 0 0;border-top:1px solid var(--line)">
+        <b>② Promo Member → iSeller</b>
+        <p class="muted" style="margin:2px 0 8px">Member yang daftar di sini tapi belum ada di iSeller dipisahkan dan diunduh sebagai file impor.</p>
+        <label class="btn primary" style="font-size:16px;width:100%">📤 Daftarkan yang belum ke iSeller<input type="file" id="exDaftar" accept=".csv,.txt" hidden></label>
+      </div>
+
+      <p class="muted" id="exMsg" style="margin:12px 0 0"></p>
       <div id="exHasil" hidden style="margin-top:12px">
         <p id="exHasilText" style="margin:0 0 6px"></p>
         <p class="muted" id="exNames" style="margin:0 0 10px"></p>
         <div id="exMirip" hidden class="box" style="margin:0 0 10px;background:var(--bg);border:1px solid var(--red)"></div>
         <button class="primary" id="exNew" type="button" style="width:100%">⬇️ Unduh file untuk iSeller</button>
+        <p class="muted" style="margin:8px 0 0">Setelah diunduh, di iSeller buka <b>Pelanggan → Impor</b> dan pilih file itu.</p>
       </div>
-      <p class="muted" id="exMsg" style="margin:8px 0 0"></p>
-      <p class="muted" id="exInfo" style="margin:8px 0 0"></p>
     </div>
 
     <h2 id="memberTitle">Daftar member</h2>
+    <div class="seg" id="mFilter" style="margin:0 0 8px">
+      <button type="button" data-f="all" class="on">Semua</button>
+      <button type="button" data-f="ya">✓ Di iSeller</button>
+      <button type="button" data-f="belum">Belum di iSeller</button>
+    </div>
     <input type="search" class="search" id="qMember" placeholder="Cari nama atau nomor WA…" autocomplete="off" aria-label="Cari member">
     <ul class="list" id="memberList"></ul>
   </section>
@@ -351,8 +366,12 @@ function renderSend(){
   }).join("");
 }
 
+let mFilter = "all";
 function renderMembers(){
-  const list = members.filter(m => cocok(m, $("qMember").value));
+  const nYa = members.filter(m => m.diIseller).length, nBelum = members.length - nYa;
+  const bt = { all: `Semua (${members.length})`, ya: `✓ Di iSeller (${nYa})`, belum: `Belum di iSeller (${nBelum})` };
+  document.querySelectorAll("#mFilter button").forEach(b => { b.textContent = bt[b.dataset.f]; b.classList.toggle("on", b.dataset.f === mFilter); });
+  const list = members.filter(m => cocok(m, $("qMember").value) && (mFilter === "all" || (mFilter === "ya") === !!m.diIseller));
   $("memberTitle").textContent = list.length === members.length ? `Daftar member (${members.length})` : `Daftar member (${list.length} dari ${members.length})`;
   $("memberList").innerHTML = !members.length ? `<li class="empty">Belum ada member.</li>`
     : !list.length ? `<li class="empty">Tidak ada member yang cocok.</li>`
@@ -363,7 +382,7 @@ function renderMembers(){
 }
 
 /* anti dobel: nomor dari file pelanggan iSeller yang terakhir dipilih (di HP ini sampai halaman dimuat ulang) */
-let isPhones = null, isNama = null, exPaksa = new Set();
+let isPhones = null, isNama = null, exPaksa = new Set(), exUnduhN = 0;
 const normNama = x => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
 /* nomor beda tapi nama sama dengan pelanggan iSeller: kemungkinan orang yang sama, jangan diekspor (nanti dobel) */
 function cariMirip(m){
@@ -376,12 +395,14 @@ const belumAda = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : 
 const exKandidat = () => belumAda().filter(m => !cariMirip(m) || exPaksa.has(m.nomor));
 const exMirip = () => belumAda().filter(m => cariMirip(m) && !exPaksa.has(m.nomor));
 function renderExport(){
-  const belum = members.filter(m => !m.diIseller).length;
-  $("exInfo").textContent = !members.length ? "" : belum ? `${belum} member belum ✓ iSeller.` : "Semua member sudah ✓ iSeller.";
+  const ya = members.filter(m => m.diIseller).length, belum = members.length - ya;
+  $("isStats").innerHTML = `<div><b>${ya}</b><span>✓ Sudah di iSeller</span></div><div><b>${belum}</b><span>Belum di iSeller</span></div>`;
   if (!isPhones) { $("exHasil").hidden = true; return; }
   const k = exKandidat();
   $("exHasil").hidden = false;
-  $("exHasilText").innerHTML = k.length ? `<b>${k.length} member baru</b> belum ada di iSeller:` : `<b>Semua member sudah ada di iSeller.</b> Tidak ada yang perlu diimpor. 🎉`;
+  $("exHasilText").innerHTML = k.length ? `<b>${k.length} member baru</b> belum ada di iSeller:`
+    : exUnduhN ? `✓ <b>${exUnduhN} member</b> sudah masuk file unduhan. Tinggal diimpor di iSeller.`
+    : `<b>Semua member sudah ada di iSeller.</b> Tidak ada yang perlu didaftarkan. 🎉`;
   $("exNames").textContent = k.map(m => m.nama).join(", ");
   $("exNew").hidden = !k.length;
   $("exNew").textContent = `⬇️ Unduh file untuk iSeller (${k.length} member)`;
@@ -699,8 +720,7 @@ function unduh(list, nama){
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 try { localStorage.removeItem("promoMember.exPending"); } catch {}
-$("exCek").onchange = async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+async function prosesIseller(f, unduhOtomatis){
   const rows = parseCSV((await f.text()).replace(/^\uFEFF/, ""));
   const head = (rows[0] || []).map(h => h.toLowerCase().trim());
   const pi = head.findIndex(h => /(nomor telepon|phone|telepon|telp|handphone|mobile|whatsapp)/.test(h));
@@ -715,7 +735,7 @@ $("exCek").onchange = async e => {
     $("exMsg").textContent = `⚠️ File ini sepertinya belum lengkap: ${hilang.length} member yang sudah ada di iSeller tidak ada di file. Di iSeller hapus semua filter dulu, lalu ekspor ulang semua pelanggan.`;
     return;
   }
-  isPhones = set; exPaksa = new Set();
+  isPhones = set; exPaksa = new Set(); exUnduhN = 0;
   const fi = head.indexOf("first name"), li = head.indexOf("last name");
   const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
   isNama = new Map();
@@ -733,22 +753,30 @@ $("exCek").onchange = async e => {
   const sudahAda = members.filter(m => set.has(m.nomor)).length;
   $("exMsg").textContent = `✓ ${set.size} pelanggan iSeller dicek. iSeller → sini: ${masuk || "tidak ada member baru. "}${sudahAda} member sudah cocok. Sini → iSeller: lihat di bawah.`;
   renderMembers();
-};
+  if (unduhOtomatis) {
+    if (exKandidat().length) await unduhBaru();
+    else $("exMsg").textContent += " Tidak ada member baru yang perlu didaftarkan ke iSeller.";
+  }
+}
+$("exCek").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) prosesIseller(f, false); };
+$("exDaftar").onchange = e => { const f = e.target.files[0]; e.target.value = ""; if (f) prosesIseller(f, true); };
+$("mFilter").onclick = e => { const b = e.target.closest("button[data-f]"); if (!b) return; mFilter = b.dataset.f; renderMembers(); };
 $("exMirip").addEventListener("click", e => {
   const b = e.target.closest("button[data-paksa]"); if (!b) return;
   exPaksa.add(b.dataset.paksa); renderExport();
 });
-$("exNew").onclick = async () => {
+async function unduhBaru(){
   const list = exKandidat(); if (!list.length) return;
   const t = new Date();
   unduh(list, `member-baru-untuk-iseller-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
   /* langsung dicentang; kalau impor di iSeller gagal, centangnya hilang lagi saat file iSeller berikutnya dicek */
   const now = Date.now();
-  isPhones = null; isNama = null; exPaksa = new Set(); /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
-  for (const m of list) { try { await db.collection("member").doc(m.nomor).set({ diIseller: now }, { merge: true }); m.diIseller = now; } catch {} }
+  for (const m of list) { isPhones.add(m.nomor); try { await db.collection("member").doc(m.nomor).set({ diIseller: now }, { merge: true }); m.diIseller = now; } catch {} }
+  exUnduhN = list.length;
   $("exMsg").textContent = `✓ File berisi ${list.length} member sudah diunduh. Sekarang impor di iSeller: Pelanggan → Impor.`;
   renderMembers();
-};
+}
+$("exNew").onclick = unduhBaru;
 
 /* ---------- pencarian ---------- */
 $("qSend").oninput = () => renderSend();
