@@ -363,7 +363,7 @@ function renderMembers(){
 }
 
 /* anti dobel: nomor dari file pelanggan iSeller yang terakhir dipilih (di HP ini sampai halaman dimuat ulang) */
-let isPhones = null, isNama = null;
+let isPhones = null, isNama = null, exPaksa = new Set();
 const normNama = x => String(x || "").toLowerCase().replace(/\s+/g, " ").trim();
 /* nomor beda tapi nama sama dengan pelanggan iSeller: kemungkinan orang yang sama, jangan diekspor (nanti dobel) */
 function cariMirip(m){
@@ -373,8 +373,8 @@ function cariMirip(m){
   return null;
 }
 const belumAda = () => isPhones ? members.filter(m => !isPhones.has(m.nomor)) : [];
-const exKandidat = () => belumAda().filter(m => !cariMirip(m));
-const exMirip = () => belumAda().filter(m => cariMirip(m));
+const exKandidat = () => belumAda().filter(m => !cariMirip(m) || exPaksa.has(m.nomor));
+const exMirip = () => belumAda().filter(m => cariMirip(m) && !exPaksa.has(m.nomor));
 function renderExport(){
   const belum = members.filter(m => !m.diIseller).length;
   $("exInfo").textContent = !members.length ? "" : belum ? `${belum} member belum ✓ iSeller.` : "Semua member sudah ✓ iSeller.";
@@ -388,8 +388,9 @@ function renderExport(){
   const mir = exMirip();
   $("exMirip").hidden = !mir.length;
   $("exMirip").innerHTML = mir.length ? `<p style="margin:0 0 6px"><b>⚠️ ${mir.length} member tidak ikut file</b>: namanya sama dengan pelanggan iSeller tapi nomornya beda. Kemungkinan orang yang sama.</p>`
-    + mir.map(m => `<p style="margin:0 0 4px">• <b>${esc(m.nama)}</b>: di sini ${esc(hp(m.nomor))}, di iSeller ${esc(hp(cariMirip(m)))}</p>`).join("")
-    + `<p class="muted" style="margin:6px 0 0">Kalau benar orang yang sama, perbarui nomornya di salah satu sisi (hapus di sini lalu tambah dengan nomor yang benar). Kalau orang berbeda, tambahkan manual di iSeller.</p>` : "";
+    + mir.map(m => `<div style="margin:0 0 8px;padding:8px 0;border-top:1px solid var(--line)"><b>${esc(m.nama)}</b><br><span class="muted">Di sini ${esc(hp(m.nomor))} · di iSeller ${esc(hp(cariMirip(m)))}</span>
+        <div class="row" style="margin-top:6px"><button type="button" data-paksa="${esc(m.nomor)}">Orang berbeda, masukkan ke file</button></div></div>`).join("")
+    + `<p class="muted" style="margin:0">Kalau orang yang sama, biarkan saja: dia tidak ikut file jadi tidak dobel.</p>` : "";
 }
 
 function renderRiwayat(){
@@ -714,7 +715,7 @@ $("exCek").onchange = async e => {
     $("exMsg").textContent = `⚠️ File ini sepertinya belum lengkap: ${hilang.length} member yang sudah ada di iSeller tidak ada di file. Di iSeller hapus semua filter dulu, lalu ekspor ulang semua pelanggan.`;
     return;
   }
-  isPhones = set;
+  isPhones = set; exPaksa = new Set();
   const fi = head.indexOf("first name"), li = head.indexOf("last name");
   const ni = fi >= 0 ? fi : head.findIndex(h => /(nama|name)/.test(h) && !/(group|last)/.test(h));
   isNama = new Map();
@@ -733,13 +734,17 @@ $("exCek").onchange = async e => {
   $("exMsg").textContent = `✓ ${set.size} pelanggan iSeller dicek. iSeller → sini: ${masuk || "tidak ada member baru. "}${sudahAda} member sudah cocok. Sini → iSeller: lihat di bawah.`;
   renderMembers();
 };
+$("exMirip").addEventListener("click", e => {
+  const b = e.target.closest("button[data-paksa]"); if (!b) return;
+  exPaksa.add(b.dataset.paksa); renderExport();
+});
 $("exNew").onclick = async () => {
   const list = exKandidat(); if (!list.length) return;
   const t = new Date();
   unduh(list, `member-baru-untuk-iseller-${t.getFullYear()}${two(t.getMonth()+1)}${two(t.getDate())}-${two(t.getHours())}${two(t.getMinutes())}.csv`);
   /* langsung dicentang; kalau impor di iSeller gagal, centangnya hilang lagi saat file iSeller berikutnya dicek */
   const now = Date.now();
-  isPhones = null; isNama = null; /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
+  isPhones = null; isNama = null; exPaksa = new Set(); /* ekspor berikutnya wajib cek file iSeller terbaru lagi */
   for (const m of list) { try { await db.collection("member").doc(m.nomor).set({ diIseller: now }, { merge: true }); m.diIseller = now; } catch {} }
   $("exMsg").textContent = `✓ File berisi ${list.length} member sudah diunduh. Sekarang impor di iSeller: Pelanggan → Impor.`;
   renderMembers();
